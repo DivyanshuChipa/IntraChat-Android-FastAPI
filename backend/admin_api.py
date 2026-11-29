@@ -12,6 +12,7 @@ from users import (
     get_require_approval, approve_user_db, get_ai_config, set_ai_config, 
     get_default_location, set_default_location, get_environment_settings, 
     set_environment_settings, set_server_discovery, get_server_discovery,
+    get_rotate_admin_key_db, set_rotate_admin_key_db,
     set_config_value, get_config_value
 )
 from messages import cleanup_old_messages
@@ -46,6 +47,7 @@ def admin_get_settings(admin=Depends(verify_admin)):
         "success": True,
         "require_approval": get_require_approval(),
         "discovery_enabled": get_server_discovery(),
+        "rotate_admin_key": get_rotate_admin_key_db(),
     }
 
 # ✅ Toggle Approval Setting
@@ -53,6 +55,12 @@ def admin_get_settings(admin=Depends(verify_admin)):
 def admin_toggle_approval(enabled: bool, admin=Depends(verify_admin)):
     set_require_approval(enabled)
     return {"success": True, "message": "Settings updated"}
+
+
+@router.post("/toggle_rotate_admin_key")
+def admin_toggle_rotate_key(enabled: bool, admin=Depends(verify_admin)):
+    set_rotate_admin_key_db(enabled)
+    return {"success": True, "message": "Admin key rotation setting updated"}
 
 # ✅ Toggle LAN Server Discovery Setting
 @router.post("/toggle_discovery")

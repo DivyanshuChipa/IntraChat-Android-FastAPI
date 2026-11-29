@@ -83,6 +83,20 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
         "download_type": "direct_binary",
         "download_url": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
         "target_filename": "yt-dlp.exe"
+    },
+    "ghostscript": {
+        "name": "Ghostscript",
+        "title": "Ghostscript (PDF Compression)",
+        "description": "Required for compressing PDF documents on the server.",
+        "binary_names": ["gswin64c.exe", "gs", "gswin32c.exe"],
+        "known_paths": [
+            r"C:\Program Files\gs\gs10.04.0\bin\gswin64c.exe",
+            r"C:\Program Files\gs\gs10.03.1\bin\gswin64c.exe",
+            r"C:\Program Files\gs\gs10.02.1\bin\gswin64c.exe"
+        ],
+        "download_type": "direct_installer",
+        "download_url": "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10040/gs10040w64.exe",
+        "installer_name": "ghostscript_installer.exe"
     }
 }
 

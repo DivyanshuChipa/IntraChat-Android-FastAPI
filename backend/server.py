@@ -14,7 +14,7 @@ from jose import jwt
 from datetime import datetime, timedelta, timezone
 import chat, files, calls, messages
 import profiles  # 👈 1. Import profiles module
-from users import init_db, register_user, verify_user, get_admin_key_db, set_admin_key_db, is_user_approved
+from users import init_db, register_user, verify_user, get_admin_key_db, set_admin_key_db, get_rotate_admin_key_db, is_user_approved
 from messages import init_msg_db
 from users import get_all_users
 from messages import get_recent_messages
@@ -50,13 +50,18 @@ except Exception as e:
 
 ADMIN_SECRET = os.getenv("INTRA_ADMIN_KEY")
 if not ADMIN_SECRET:
-    # Generate fresh ephemeral random key on each restart!
-    ADMIN_SECRET = secrets.token_urlsafe(32)
-    print("\n" + "=" * 65)
-    print("🔐 [INTRA SECURITY] EPHEMERAL ADMIN KEY GENERATED FOR THIS SESSION:")
-    print(f"👉 ADMIN KEY: {ADMIN_SECRET}")
-    print("📋 (Copy & paste into Admin Panel, or set INTRA_ADMIN_KEY in .env)")
-    print("=" * 65 + "\n")
+    init_db()
+    if get_rotate_admin_key_db() or not get_admin_key_db():
+        ADMIN_SECRET = secrets.token_urlsafe(32)
+        set_admin_key_db(ADMIN_SECRET)
+        print("\n" + "=" * 65)
+        print("🔐 [INTRA SECURITY] NEW ADMIN KEY GENERATED FOR THIS SESSION:")
+        print(f"👉 ADMIN KEY: {ADMIN_SECRET}")
+        print("📋 (Copy & paste into Admin Panel, or set INTRA_ADMIN_KEY in .env)")
+        print("=" * 65 + "\n")
+    else:
+        ADMIN_SECRET = get_admin_key_db()
+        print(f"🔐 Admin Secret loaded from DB (Persistent across restarts)")
 else:
     print(f"🔐 Admin Secret: {ADMIN_SECRET} (Loaded from Environment/.env)")
 

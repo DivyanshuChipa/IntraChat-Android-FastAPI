@@ -489,3 +489,23 @@ def set_admin_key_db(key: str):
     )
     conn.commit()
     conn.close()
+
+
+def get_rotate_admin_key_db() -> bool:
+    conn = sqlite3.connect(DATABASE_NAME)
+    cursor = conn.cursor()
+    cursor.execute("SELECT value FROM config WHERE key='rotate_admin_key_on_restart'")
+    row = cursor.fetchone()
+    conn.close()
+    return (row[0] == "true") if row else False
+
+
+def set_rotate_admin_key_db(enabled: bool):
+    conn = sqlite3.connect(DATABASE_NAME)
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT OR REPLACE INTO config (key, value) VALUES ('rotate_admin_key_on_restart', ?)",
+        ("true" if enabled else "false",)
+    )
+    conn.commit()
+    conn.close()

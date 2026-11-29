@@ -302,6 +302,17 @@
 
                     <div class="toggle-row">
                         <div class="toggle-info">
+                            <h4>Rotate Admin Key on Server Restart</h4>
+                            <p>When disabled (default), your Admin Key stays the same across server restarts. Enable to generate a new key on every restart.</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-rotate-admin-key">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-info">
                             <h4>LAN Auto-Discovery (Broadcast)</h4>
                             <p>Allows phones on your Wi-Fi to automatically detect this server without typing IP manually. Disable for Stealth Mode.</p>
                         </div>
@@ -655,7 +666,7 @@
                         <svg class="admin-icon" style="width:26px; height:26px;" aria-hidden="true"><use href="#admin-capabilities"></use></svg>
                         Capabilities & External Tools
                     </h2>
-                    <p class="panel-subtitle">Manage standalone binaries (FFmpeg, Tesseract OCR, yt-dlp) stored in Intra's dedicated local app directory.</p>
+                    <p class="panel-subtitle">Manage standalone binaries (FFmpeg, Tesseract OCR, yt-dlp, Ghostscript) stored in Intra's dedicated local app directory.</p>
                 </div>
 
                 <div class="card" style="margin-bottom: 20px;">
