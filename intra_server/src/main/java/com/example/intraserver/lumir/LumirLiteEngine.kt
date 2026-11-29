@@ -1,6 +1,9 @@
 package com.example.intraserver.lumir
 
 import com.example.intraserver.db.ServerDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -224,7 +227,38 @@ object LumirLiteEngine {
             )
         }
 
-        // 8. General AI Chat via LAN LLM Engine (llama.cpp / Ollama)
+        // 8. General AI Chat: Prefer Sarvam AI if API key is configured, else LAN Ollama
+        if (aiConfig.sarvamApiKey.isNotBlank()) {
+            val history = db.getLumirChatHistory(sender, limit = 5)
+            val memories = db.getLumirMemories(sender, limit = 8)
+            val memoryContext = if (memories.isNotEmpty()) {
+                memories.joinToString("\n") { "- $it" }
+            } else null
+
+            val sarvamReply = SarvamClient.chat(
+                apiKey = aiConfig.sarvamApiKey,
+                prompt = originalText,
+                history = history,
+                memoryContext = memoryContext
+            )
+            if (!sarvamReply.isNullOrBlank()) {
+                // 🧠 Async Hippocampus: extract key user fact in background (zero latency)
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val fact = SarvamClient.chat(
+                            apiKey = aiConfig.sarvamApiKey,
+                            prompt = "User said: \"$originalText\"\nExtract ONE short personal fact about the user (name, preference, job, hobby, city) if present. If none, reply exactly: NONE",
+                            systemPromptOverride = "You are a memory extractor. Output ONLY a short 1-sentence fact or NONE."
+                        )
+                        if (!fact.isNullOrBlank() && !fact.equals("NONE", ignoreCase = true)) {
+                            db.saveLumirMemory(sender, fact)
+                        }
+                    } catch (_: Exception) { }
+                }
+                return LumirResponse(text = sarvamReply)
+            }
+        }
+
         if (aiConfig.aiEnabled && aiConfig.ollamaUrl.isNotBlank()) {
             val history = db.getLumirChatHistory(sender, limit = 5)
             val reply = OllamaClient.askOllama(

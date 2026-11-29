@@ -118,42 +118,6 @@ object IptvHelper {
     }
 
     fun getFallbackChannels(): List<IptvChannel> {
-        return listOf(
-            IptvChannel(
-                id = "dd_news",
-                name = "DD News HD",
-                streamUrl = "https://d35j504z0x2vu2.cloudfront.net/v1/master/0bc8e83ba5ca846b4503bc73b71e00e4708c3527/DDNews/DDNews.m3u8",
-                logoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/DD_News_Logo.svg/200px-DD_News_Logo.svg.png",
-                group = "News"
-            ),
-            IptvChannel(
-                id = "dd_india",
-                name = "DD India HD",
-                streamUrl = "https://d35j504z0x2vu2.cloudfront.net/v1/master/0bc8e83ba5ca846b4503bc73b71e00e4708c3527/DDIndia/DDIndia.m3u8",
-                logoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/DD_India_logo.png/200px-DD_India_logo.png",
-                group = "News"
-            ),
-            IptvChannel(
-                id = "sansad_tv",
-                name = "Sansad TV HD",
-                streamUrl = "https://d35j504z0x2vu2.cloudfront.net/v1/master/0bc8e83ba5ca846b4503bc73b71e00e4708c3527/SansadTV1/SansadTV1.m3u8",
-                logoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Sansad_TV_Logo.png/200px-Sansad_TV_Logo.png",
-                group = "News"
-            ),
-            IptvChannel(
-                id = "dd_sports",
-                name = "DD Sports",
-                streamUrl = "https://d35j504z0x2vu2.cloudfront.net/v1/master/0bc8e83ba5ca846b4503bc73b71e00e4708c3527/DDSports/DDSports.m3u8",
-                logoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/DD_Sports_logo.png/200px-DD_Sports_logo.png",
-                group = "Sports"
-            ),
-            IptvChannel(
-                id = "redbull_tv",
-                name = "Red Bull TV",
-                streamUrl = "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8",
-                logoUrl = "https://resources.redbull.com/logos/redbull-tv-logo.png",
-                group = "Sports"
-            )
-        )
+        return emptyList()
     }
 }

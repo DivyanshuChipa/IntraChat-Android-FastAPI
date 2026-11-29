@@ -119,7 +119,7 @@ fun ServerDashboard(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "⚡ IntraServer",
+                            text = "IntraServer",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = topBarTextColor
@@ -329,55 +329,6 @@ fun ServerDashboard(
                                     }
                                 }
                             }
-
-                            // Admin Key Row
-                            Spacer(Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Admin Key: ",
-                                        fontSize = 11.sp,
-                                        color = Color.Gray
-                                    )
-                                    Text(
-                                        text = adminKey,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFF9E2AF)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    IconButton(
-                                        onClick = {
-                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Admin Key", adminKey))
-                                            Toast.makeText(context, "Admin key copied! 📋", Toast.LENGTH_SHORT).show()
-                                        },
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy Admin Key", modifier = Modifier.size(13.dp))
-                                    }
-                                    Spacer(Modifier.width(4.dp))
-                                    IconButton(
-                                        onClick = onOpenAdmin,
-                                        modifier = Modifier.size(22.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Tune,
-                                            contentDescription = "Open Admin Panel",
-                                            tint = if (isDark) colorScheme.primary else IntraPurple,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
 
@@ -478,7 +429,7 @@ fun ServerDashboard(
                                         onClick = {
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("WebDrop URL", dropUrl))
-                                            Toast.makeText(context, "WebDrop link copied! 📋", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "WebDrop link copied", Toast.LENGTH_SHORT).show()
                                         },
                                         modifier = Modifier.size(30.dp)
                                     ) {
@@ -524,7 +475,7 @@ fun ServerDashboard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("🗄️", fontSize = 22.sp)
+                                    Text("NAS", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF38BDF8))
                                     Spacer(Modifier.width(12.dp))
                                     Column {
                                         Text("IntraDrive (Network Storage)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -548,7 +499,7 @@ fun ServerDashboard(
                                             onClick = {
                                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                                 clipboard.setPrimaryClip(ClipData.newPlainText("IntraDrive URL", driveUrl))
-                                                Toast.makeText(context, "IntraDrive link copied! 📋", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "IntraDrive link copied", Toast.LENGTH_SHORT).show()
                                             },
                                             modifier = Modifier.size(30.dp)
                                         ) {
@@ -655,7 +606,7 @@ fun ServerDashboard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val filters = listOf("ALL" to "All", "ERRORS" to "⚠️ Errors", "TRAFFIC" to "🚀 Traffic", "USERS" to "👤 Users")
+                            val filters = listOf("ALL" to "All", "ERRORS" to "Errors", "TRAFFIC" to "Traffic", "USERS" to "Users")
                             filters.forEach { (key, label) ->
                                 val isSelected = logFilter == key
                                 Box(
@@ -684,7 +635,7 @@ fun ServerDashboard(
                                         val allLogsText = logs.joinToString("\n")
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         clipboard.setPrimaryClip(ClipData.newPlainText("Server Logs", allLogsText))
-                                        Toast.makeText(context, "Copied all logs to clipboard! 📋", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Copied all logs to clipboard", Toast.LENGTH_SHORT).show()
                                     } else {
                                         Toast.makeText(context, "No logs to copy", Toast.LENGTH_SHORT).show()
                                     }
@@ -701,7 +652,7 @@ fun ServerDashboard(
                                 onClick = {
                                     logs.clear()
                                     ConnectionManager.clearLogs()
-                                    Toast.makeText(context, "Logs cleared 🧹", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Logs cleared", Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.size(30.dp)
                             ) {

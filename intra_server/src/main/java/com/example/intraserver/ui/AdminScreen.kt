@@ -63,13 +63,14 @@ fun AdminScreen(
     var intraDriveAuthRequired by remember { mutableStateOf(db.getIntraDriveAuthRequired()) }
     var intraDriveUsernameText by remember { mutableStateOf(db.getIntraDriveUsername()) }
     var intraDrivePasswordText by remember { mutableStateOf(db.getIntraDrivePassword()) }
-    var storageUsedMb by remember { mutableStateOf("0.00") }
+    var storageUsedMb by remember { mutableStateOf("0") }
     var uploadsCount by remember { mutableIntStateOf(0) }
 
     // AI & Lumir Bot State
     var aiEnabled by remember { mutableStateOf(db.getAiConfig().aiEnabled) }
     var ollamaUrlText by remember { mutableStateOf(db.getAiConfig().ollamaUrl) }
     var aiModelText by remember { mutableStateOf(db.getAiConfig().aiModel) }
+    var sarvamApiKeyText by remember { mutableStateOf(db.getAiConfig().sarvamApiKey) }
 
     // Dialog States
     var showResetDialogFor by remember { mutableStateOf<String?>(null) }
@@ -92,6 +93,7 @@ fun AdminScreen(
         aiEnabled = aiCfg.aiEnabled
         ollamaUrlText = aiCfg.ollamaUrl
         aiModelText = aiCfg.aiModel
+        sarvamApiKeyText = aiCfg.sarvamApiKey
 
         val uploadDir = File(context.filesDir, "uploads")
         val files = uploadDir.listFiles()?.filter { it.isFile } ?: emptyList()
@@ -123,7 +125,7 @@ fun AdminScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("👑 Admin Panel", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = topBarTextColor)
+                        Text("Admin Panel", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = topBarTextColor)
                         Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
@@ -188,14 +190,17 @@ fun AdminScreen(
                     icon = Icons.Default.Wifi,
                     color = Color(0xFFA6E3A1)
                 )
-                AdminStatCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Uploads",
-                    value = "${storageUsedMb}M",
-                    icon = Icons.Default.Folder,
-                    color = Color(0xFFF9E2AF)
-                )
             }
+            AdminStatCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                title = "Uploads",
+                value = if (storageUsedMb == "0" || storageUsedMb == "0.00") "0 MB" else "$storageUsedMb MB",
+                icon = Icons.Default.Folder,
+                color = Color(0xFFF9E2AF)
+            )
 
             // Tabs Row
             TabRow(
@@ -246,7 +251,7 @@ fun AdminScreen(
                                     onApprove = {
                                         db.approveUser(user.username)
                                         refreshData()
-                                        Toast.makeText(context, "User '${user.username}' Approved ✅", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "User '${user.username}' Approved", Toast.LENGTH_SHORT).show()
                                     },
                                     onResetPassword = {
                                         showResetDialogFor = user.username
@@ -275,7 +280,7 @@ fun AdminScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("🔑 Admin Secret Key", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Admin Secret Key", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text(
                                     "Is key ko PC ke Desktop Admin Panel ya scripts me daal kar server manage kar sakte hain.",
                                     fontSize = 12.sp,
@@ -302,13 +307,13 @@ fun AdminScreen(
                                         IconButton(onClick = {
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             clipboard.setPrimaryClip(ClipData.newPlainText("Admin Key", adminKey))
-                                            Toast.makeText(context, "Admin key copied! 📋", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Admin key copied", Toast.LENGTH_SHORT).show()
                                         }) {
                                             Icon(Icons.Default.ContentCopy, contentDescription = "Copy Key", tint = Color.White)
                                         }
                                         IconButton(onClick = {
                                             adminKey = db.regenerateAdminKey()
-                                            Toast.makeText(context, "New key generated! 🔄", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "New key generated", Toast.LENGTH_SHORT).show()
                                         }) {
                                             Icon(Icons.Default.Autorenew, contentDescription = "Regenerate", tint = Color(0xFF89B4FA))
                                         }
@@ -323,7 +328,7 @@ fun AdminScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("⚙️ Registration & Server Rules", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Registration & Server Rules", fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
                                 // Require Approval Toggle
                                 Row(
@@ -384,7 +389,7 @@ fun AdminScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("🗄️ IntraDrive (Network Sharing)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text("IntraDrive (Network Sharing)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                         Text(
                                             "Windows me Z: Drive ki tarah mount karein (WebDAV on /drive).",
                                             fontSize = 12.sp,
@@ -409,7 +414,7 @@ fun AdminScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("🔐 Require Password (Auth)", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                            Text("Require Password (Auth)", fontWeight = FontWeight.Medium, fontSize = 13.sp)
                                             Text(
                                                 "Enable to protect /drive with HTTP Basic Auth.",
                                                 fontSize = 11.sp,
@@ -451,7 +456,7 @@ fun AdminScreen(
                                                 onClick = {
                                                     db.setIntraDriveUsername(intraDriveUsernameText)
                                                     db.setIntraDrivePassword(intraDrivePasswordText)
-                                                    Toast.makeText(context, "Drive credentials saved! 💾", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, "Drive credentials saved", Toast.LENGTH_SHORT).show()
                                                 },
                                                 modifier = Modifier.align(Alignment.End)
                                             ) {
@@ -469,7 +474,7 @@ fun AdminScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("🤖 Lumir AI Engine (llama.cpp / Ollama)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Lumir AI Engine (Sarvam / Ollama)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text(
                                     "Network me chal rahe llama.cpp (Port 8080) ya Ollama (Port 11434) se phone server ko connect karein.",
                                     fontSize = 12.sp,
@@ -494,6 +499,17 @@ fun AdminScreen(
                                         }
                                     )
                                 }
+
+                                OutlinedTextField(
+                                    value = sarvamApiKeyText,
+                                    onValueChange = { sarvamApiKeyText = it },
+                                    label = { Text("Sarvam AI API Key (Chat, STT, TTS)") },
+                                    placeholder = { Text("Paste Sarvam subscription key...") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Spacer(Modifier.height(8.dp))
 
                                 OutlinedTextField(
                                     value = ollamaUrlText,
@@ -528,19 +544,20 @@ fun AdminScreen(
                                                 val (ok, msg) = com.example.intraserver.lumir.OllamaClient.testConnection(ollamaUrlText)
                                                 testStatus = msg
                                                 isTesting = false
-                                                Toast.makeText(context, if (ok) "AI Connected! ✅" else "Connection Failed! ❌", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, if (ok) "AI Connected" else "Connection Failed", Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                         enabled = !isTesting && ollamaUrlText.isNotBlank(),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text(if (isTesting) "Testing..." else "⚡ Test Conn")
+                                        Text(if (isTesting) "Testing..." else "Test Conn")
                                     }
 
                                     Button(
                                         onClick = {
                                             db.setAiConfig(aiEnabled, aiModelText, ollamaUrlText)
-                                            Toast.makeText(context, "AI Settings Saved! 💾", Toast.LENGTH_SHORT).show()
+                                            db.setSarvamApiKey(sarvamApiKeyText)
+                                            Toast.makeText(context, "AI Settings Saved", Toast.LENGTH_SHORT).show()
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
@@ -576,7 +593,7 @@ fun AdminScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text("📁 Uploads Storage Stats", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Uploads Storage Stats", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Spacer(Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -602,7 +619,7 @@ fun AdminScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("🧹 Server Cleanup", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("Server Cleanup", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 Text(
                                     "Purane messages aur files delete karke phone ki storage free karein.",
                                     fontSize = 12.sp,
@@ -707,7 +724,7 @@ fun AdminScreen(
                     onClick = {
                         if (newPasswordText.isNotBlank()) {
                             db.resetPassword(targetUser, newPasswordText)
-                            Toast.makeText(context, "Password reset for $targetUser ✅", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Password reset for $targetUser", Toast.LENGTH_SHORT).show()
                             showResetDialogFor = null
                         } else {
                             Toast.makeText(context, "Password cannot be empty", Toast.LENGTH_SHORT).show()
@@ -744,7 +761,7 @@ fun AdminScreen(
                                 db.deleteUser(targetUser)
                             }
                             refreshData()
-                            Toast.makeText(context, "User '$targetUser' deleted! 🗑️", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "User '$targetUser' deleted", Toast.LENGTH_SHORT).show()
                             showDeleteConfirmFor = null
                         }
                     }
@@ -859,7 +876,7 @@ fun UserItemCard(
                     }
                 }
                 Text(
-                    text = if (isOnline) "🟢 Active now" else "⚪ Offline",
+                    text = if (isOnline) "Active now" else "Offline",
                     fontSize = 11.sp,
                     color = if (isOnline) Color(0xFF10B981) else Color.Gray
                 )

@@ -76,7 +76,7 @@ fun AboutScreen(
             )
 
             Text(
-                text = "v3.0.0",
+                text = "v3.8.6",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray
             )

@@ -32,7 +32,8 @@ data class AiConfig(
     val aiModel: String = "gemma2:2b",
     val ollamaUrl: String = "http://192.168.1.35:11434",
     val aiVisionModel: String = "gemma:27b-cloud",
-    val aiFallback: String = "gemma3:270m"
+    val aiFallback: String = "gemma3:270m",
+    val sarvamApiKey: String = ""
 )
 
 class ServerDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -386,8 +387,70 @@ class ServerDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
             aiModel = getConfig("ai_model", "gemma3:270m"),
             ollamaUrl = getConfig("ollama_url", "http://192.168.31.102:11434"),
             aiVisionModel = getConfig("ai_vision_model", "gemma:27b-cloud"),
-            aiFallback = getConfig("ai_fallback", "gemma3:270m")
+            aiFallback = getConfig("ai_fallback", "gemma3:270m"),
+            sarvamApiKey = getConfig("sarvam_api_key", "")
         )
+    }
+
+    @Synchronized
+    fun getSarvamApiKey(): String = getConfig("sarvam_api_key", "")
+
+    @Synchronized
+    fun setSarvamApiKey(key: String) = setConfig("sarvam_api_key", key.trim())
+
+    // ==========================================
+    // 🧠 ASYNC HIPPOCAMPUS (LIGHTWEIGHT MEMORIES)
+    // ==========================================
+
+    private fun ensureMemoryTable() {
+        writableDatabase.execSQL(
+            "CREATE TABLE IF NOT EXISTS lumir_memories (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "sender TEXT NOT NULL, " +
+                "fact TEXT NOT NULL, " +
+                "timestamp INTEGER NOT NULL)"
+        )
+    }
+
+    @Synchronized
+    fun saveLumirMemory(sender: String, fact: String) {
+        val clean = fact.trim()
+        if (clean.isBlank() || clean.equals("NONE", ignoreCase = true)) return
+        ensureMemoryTable()
+        // Avoid exact duplicates for the same sender
+        readableDatabase.rawQuery(
+            "SELECT id FROM lumir_memories WHERE sender = ? AND LOWER(fact) = LOWER(?) LIMIT 1",
+            arrayOf(sender, clean)
+        ).use { c ->
+            if (c.moveToFirst()) return
+        }
+        val cv = android.content.ContentValues().apply {
+            put("sender", sender)
+            put("fact", clean)
+            put("timestamp", System.currentTimeMillis())
+        }
+        writableDatabase.insert("lumir_memories", null, cv)
+        // Keep max 30 most recent facts per user
+        writableDatabase.execSQL(
+            "DELETE FROM lumir_memories WHERE sender = ? AND id NOT IN (" +
+                "SELECT id FROM lumir_memories WHERE sender = ? ORDER BY timestamp DESC LIMIT 30)",
+            arrayOf(sender, sender)
+        )
+    }
+
+    @Synchronized
+    fun getLumirMemories(sender: String, limit: Int = 8): List<String> {
+        ensureMemoryTable()
+        val list = mutableListOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT fact FROM lumir_memories WHERE sender = ? ORDER BY timestamp DESC LIMIT ?",
+            arrayOf(sender, limit.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(c.getString(0))
+            }
+        }
+        return list
     }
 
     @Synchronized
