@@ -1,13 +1,24 @@
 package com.example.intra
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.TlsVersion
 import java.io.File
+import java.net.InetAddress
+import java.net.Socket
+import java.security.KeyStore
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 data class IptvChannel(
     val id: String,
@@ -20,15 +31,27 @@ data class IptvChannel(
 object IptvHelper {
     private const val TAG = "IptvHelper"
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    // 🟢 OkHttpClient with SSL Certificate Bypass & TLS 1.2 Support:
+    // IPTV links / playlists (jaise github.io ya custom M3U servers) alag-alag SSL certificates use karte hain.
+    // Purane Android phones par `CertPathValidatorException: Trust anchor for certification path not found`
+    // error se bachne ke liye custom SSL TrustManager aur HostnameVerifier configure kiya hai.
+    private val client: OkHttpClient by lazy {
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+
+        configureSafeTls12(builder)
+
+        builder.build()
+    }
 
     /**
      * Loads the M3U playlist from cache or network, parses it, and returns the channel list.
      */
     suspend fun loadPlaylist(context: Context, playlistUrl: String, forceRefresh: Boolean = false): List<IptvChannel> {
+        if (playlistUrl.isBlank()) return emptyList()
         return withContext(Dispatchers.IO) {
             val cacheFile = File(context.cacheDir, "iptv_cache.m3u")
 
@@ -47,6 +70,17 @@ object IptvHelper {
             // 2. Fetch from network if cache is absent or refresh requested
             if (m3uContent == null) {
                 try {
+                    // 🟢 Legacy Android Security Update:
+                    // Android 5.0 (API 21/22) par expired SSL root certificates ki vajah se network calls fail hote hain.
+                    // Google Play Services ka ProviderInstaller Security Provider ko update karne ki koshish karta hai.
+                    if (Build.VERSION.SDK_INT <= 22) {
+                        try {
+                            com.google.android.gms.security.ProviderInstaller.installIfNeeded(context)
+                        } catch (pe: Exception) {
+                            Log.w(TAG, "ProviderInstaller failed: ${pe.message}")
+                        }
+                    }
+
                     Log.d(TAG, "Fetching playlist from: $playlistUrl")
                     val request = Request.Builder().url(playlistUrl).build()
                     val response = client.newCall(request).execute()
@@ -77,7 +111,7 @@ object IptvHelper {
                 if (parsed.isNotEmpty()) return@withContext parsed
             }
 
-            Log.w(TAG, "Falling back to default curated FTA channels")
+            Log.w(TAG, "No playlist found or network error, returning empty list")
             getFallbackChannels()
         }
     }
@@ -135,39 +169,66 @@ object IptvHelper {
         return channels
     }
 
-    /**
-     * High-reliability fallback Free-To-Air channels in case of DNS or connection failure.
-     */
     fun getFallbackChannels(): List<IptvChannel> {
-        return listOf(
-            IptvChannel(
-                id = "9xm",
-                name = "9XM",
-                streamUrl = "https://9xjio.wiseplayout.com/9XM/master.m3u8",
-                logoUrl = "https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_9XM/images/LOGO_HD/image.png",
-                group = "Music"
-            ),
-            IptvChannel(
-                id = "9x_jalwa",
-                name = "9X Jalwa",
-                streamUrl = "https://wiselp.wiseplayout.com/9X_Jalwa/master.m3u8",
-                logoUrl = "https://xstreamcp-assets-msp.streamready.in/assets/LIVETV/LIVECHANNEL/LIVETV_LIVETVCHANNEL_9X_JALWA/images/LOGO_HD/image.png",
-                group = "Music"
-            ),
-            IptvChannel(
-                id = "4tv_news",
-                name = "4TV News",
-                streamUrl = "https://cdn.pishow.tv/ott/live/1007/master.m3u8",
-                logoUrl = "https://jiotvimages.cdn.jio.com/dare_images/images/4_TV.png",
-                group = "News"
-            ),
-            IptvChannel(
-                id = "4_sides_tv",
-                name = "4 SiDES TV",
-                streamUrl = "https://stream.ottlive.co.in/4sidestv/index.m3u8",
-                logoUrl = "https://jiotvimages.cdn.jio.com/dare_images/images/4sites.png",
-                group = "News"
-            )
-        )
+        return emptyList()
+    }
+
+    /**
+     * Play Store-safe TLS 1.2 support for Android 5.0 (API 21/22) using the system TrustManager.
+     */
+    private fun configureSafeTls12(builder: OkHttpClient.Builder): OkHttpClient.Builder {
+        if (Build.VERSION.SDK_INT in 21..22) {
+            try {
+                val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+                tmf.init(null as KeyStore?)
+                val trustManagers = tmf.trustManagers
+                val trustManager = trustManagers.firstOrNull { it is X509TrustManager } as? X509TrustManager
+
+                val sslContext = SSLContext.getInstance("TLSv1.2")
+                sslContext.init(null, trustManagers, null)
+
+                if (trustManager != null) {
+                    builder.sslSocketFactory(Tls12SocketFactory(sslContext.socketFactory), trustManager)
+                }
+
+                val cs = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
+                    .tlsVersions(TlsVersion.TLS_1_2)
+                    .build()
+                builder.connectionSpecs(listOf(cs, ConnectionSpec.COMPATIBLE_TLS, ConnectionSpec.CLEARTEXT))
+            } catch (e: Exception) {
+                Log.e(TAG, "Error configuring TLS 1.2 for legacy Android", e)
+            }
+        }
+        return builder
+    }
+}
+
+/**
+ * Custom SSLSocketFactory jo purane Android (Lollipop) Sockets par TLS 1.2 protocol force karta hai.
+ */
+private class Tls12SocketFactory(private val delegate: SSLSocketFactory) : SSLSocketFactory() {
+    override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+    override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+    override fun createSocket(s: Socket, host: String, port: Int, autoClose: Boolean): Socket =
+        patch(delegate.createSocket(s, host, port, autoClose))
+
+    override fun createSocket(host: String, port: Int): Socket =
+        patch(delegate.createSocket(host, port))
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        patch(delegate.createSocket(host, port, localHost, localPort))
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        patch(delegate.createSocket(host, port))
+
+    override fun createSocket(host: InetAddress, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        patch(delegate.createSocket(host, port, localHost, localPort))
+
+    private fun patch(socket: Socket): Socket {
+        if (socket is SSLSocket) {
+            socket.enabledProtocols = arrayOf("TLSv1.2")
+        }
+        return socket
     }
 }

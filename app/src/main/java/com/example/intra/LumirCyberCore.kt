@@ -1,18 +1,27 @@
 package com.example.intra
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -38,6 +47,24 @@ fun LumirCyberCore(
     isSpeaking: Boolean = false,
     isConnected: Boolean = true
 ) {
+    val context = LocalContext.current
+    val isLowEndDevice = remember {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val isLowRam = am?.isLowRamDevice == true
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isLowRam
+    }
+    if (isLowEndDevice) {
+        LumirLiteCore(
+            modifier = modifier,
+            size = size,
+            isListening = isListening,
+            isThinking = isThinking,
+            isSpeaking = isSpeaking,
+            isConnected = isConnected
+        )
+        return
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "Lumir3DCoreAnimations")
 
     // Rotation speeds based on AI state
@@ -499,6 +526,71 @@ private fun DrawScope.drawSynapticCrossStruts(
             end = ptB,
             strokeWidth = 1.0.dp.toPx(),
             cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun LumirLiteCore(
+    modifier: Modifier = Modifier,
+    size: Dp = 260.dp,
+    isListening: Boolean = false,
+    isThinking: Boolean = false,
+    isSpeaking: Boolean = false,
+    isConnected: Boolean = true
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "LumirLitePulse")
+    val pulseDuration = when {
+        isSpeaking -> 450
+        isThinking -> 750
+        isListening -> 1100
+        else -> 2200
+    }
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = if (isSpeaking) 1.16f else 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = pulseDuration, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "litePulseScale"
+    )
+    val glowColor = when {
+        !isConnected -> Color(0xFF6B7280)
+        isSpeaking -> Color(0xFFAB47BC)
+        isThinking -> Color(0xFFFFB300)
+        isListening -> Color(0xFF7E57C2)
+        else -> Color(0xFF9575CD)
+    }
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size * 0.72f)
+                .graphicsLayer {
+                    scaleX = pulseScale
+                    scaleY = pulseScale
+                }
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            glowColor.copy(alpha = 0.35f),
+                            glowColor.copy(alpha = 0.12f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Image(
+            painter = painterResource(id = R.drawable.lumir7),
+            contentDescription = "Lumir Core",
+            modifier = Modifier
+                .size(size * 0.48f)
+                .clip(CircleShape)
         )
     }
 }

@@ -404,7 +404,7 @@ fun ContactListScreen(
 
                     // FAMILY GROUP (Filtered)
                     if (searchQuery.isBlank() || "Family Group".contains(searchQuery, ignoreCase = true)) {
-                        item {
+                        item(key = "Family Group", contentType = "static_contact") {
                             ContactItem(
                                 name = "Family Group",
                                 subtitle = "Broadcast to everyone",
@@ -424,7 +424,7 @@ fun ContactListScreen(
                     }
                     // ✅ STEP 2: LUMIR BOT ITEM (Yahan add karo)
                     if (showLumir) { // 🤖 Check visibility setting
-                        item {
+                        item(key = "Lumir", contentType = "swipeable_contact") {
                             SwipeableContactItem(
                                 name = "Lumir",
                                 subtitle = "AI Assistant & Utilities",
@@ -454,7 +454,11 @@ fun ContactListScreen(
                         contacts.filter { it.username.contains(searchQuery, ignoreCase = true) }
                     }
 
-                    items(filteredContacts) { user ->
+                    items(
+                        items = filteredContacts,
+                        key = { it.username },
+                        contentType = { "swipeable_contact" }
+                    ) { user ->
                         if (user.username != username) {
                             val isUserTyping = typingStatuses[user.username] == true
 

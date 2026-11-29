@@ -40,7 +40,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel = viewModel(),
-    onAuthenticated: () -> Unit
+    onAuthenticated: () -> Unit,
+    onShowWelcome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager(context) }
@@ -419,6 +420,24 @@ fun AuthScreen(
                         viewModel.clearError()
                     }
                 )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onShowWelcome() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "📖 How Intra Works? (Mascot Tour)",
+                        fontSize = 13.sp,
+                        color = Color(0xFF9C27B0),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 

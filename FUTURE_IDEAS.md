@@ -58,3 +58,16 @@
 ---
 
 *Document created on 2026-11-21 as a strategic backlog for Lumir AI and Intra ecosystem evolution.*
+
+
+---
+
+## 🎨 Chat Screen Wallpaper & Customize Section
+- **SettingsScreen**: Add a new `CollapsibleSection` named **"Customize"** (or **"Appearance"**).
+- **Wallpaper Picker**:
+  - Allow choosing a custom wallpaper from the device gallery (`KEY_CHAT_WALLPAPER_URI`).
+  - Support built-in preset artwork (e.g., 16:9 crop of `converted_Dreamy Crescent Moon Cloudscape-2_conv_1795098013461_gfqc0`).
+- **Adaptive Tint / Frosted Overlay**:
+  - Light Mode: Subtle white frosted/translucent overlay so dark text & bubbles stay crisp.
+  - Dark Mode: Subtle dark/blackish translucent overlay so light text stays readable.
+  - Keep blur lightweight or use simple alpha scrim on low-end devices (Android < 8.0) to preserve 60fps scrolling.

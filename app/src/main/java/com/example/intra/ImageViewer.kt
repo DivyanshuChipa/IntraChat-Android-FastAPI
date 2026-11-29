@@ -1,11 +1,13 @@
 package com.example.intra
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,9 +34,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import coil.compose.AsyncImage
 import kotlin.math.abs
 
@@ -49,32 +54,38 @@ fun ImageViewerDialog(
     var showControls by remember { mutableStateOf(true) }
     var dismissalOffset by remember { mutableStateOf(0f) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    BackHandler(onBack = onDismiss)
+
+    val activity = context as? Activity
+    val hostWindow = activity?.window
+    val insetsController = remember(hostWindow) {
+        hostWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+    }
+
+    SideEffect {
+        insetsController?.isAppearanceLightStatusBars = false
+        insetsController?.isAppearanceLightNavigationBars = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = if (abs(dismissalOffset) > 100) 0.8f else 1f))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (scale > 1f) {
+                            scale = 1f
+                            offset = Offset.Zero
+                            dismissalOffset = 0f
+                        } else {
+                            scale = 2.5f
+                        }
+                    },
+                    onTap = { showControls = !showControls }
+                )
+            }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (abs(dismissalOffset) > 100) 0.8f else 1f))
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = {
-                            if (scale > 1f) {
-                                scale = 1f
-                                offset = Offset.Zero
-                                dismissalOffset = 0f
-                            } else {
-                                scale = 2.5f
-                            }
-                        },
-                        onTap = { showControls = !showControls }
-                    )
-                }
-        ) {
             // 1. Image Viewer with Zoom & Pan
             Box(
                 modifier = Modifier
@@ -148,7 +159,9 @@ fun ImageViewerDialog(
                                 colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
                             )
                         )
-                        .padding(top = 40.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .padding(top = 12.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -198,9 +211,7 @@ fun ImageViewerDialog(
             }
         }
     }
-}
 
-// Helper Function: Share Logic
 fun shareImageLink(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

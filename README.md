@@ -53,7 +53,7 @@
 ### 5. 🗄️ IntraDrive & SMB Network Storage
 * **IntraDrive (Virtual Network Hard Drive):** Mount your phone server on Windows File Explorer as a drive letter (`Z:\`) or macOS Finder via built-in WebDAV (`/drive`) on port 8000 — 0 root required!
 * **Local Network Storage:** Native Samba/SMB browser powered by `jcifs-ng` to stream movies and access NAS/PC shared folders.
-* **IntraTV (Free-To-Air IPTV):** ExoPlayer-powered HLS player streaming public IPTV channels and local media directly on your device.
+* **IntraTV (BYOP IPTV Hub):** ExoPlayer-powered HLS player supporting Bring Your Own Playlist (`.m3u` / `.m3u8`) and local media streams directly on your device.
 
 ### 6. 🛡️ Desktop & Mobile Admin Suite
 * **Persistent Security:** Token-based admin key authentication (`X-Admin-Key`) stored securely in SQLite.

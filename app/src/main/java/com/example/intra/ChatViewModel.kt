@@ -246,6 +246,13 @@ class ChatViewModel(
         Log.d(TAG, "↪️ Zero-copy forwarded ${forwardedMsg.type} to $targetReceiver")
     }
 
+    fun deleteMessage(message: ChatMessage) {
+        messages.remove(message)
+        viewModelScope.launch(Dispatchers.IO) {
+            chatDao.deleteMessage(message.timestamp, message.text)
+        }
+    }
+
     fun sendOptionCommand(receiver: String, command: String, lat: Double? = null, lon: Double? = null) {
         val ts = System.currentTimeMillis()
         val json = JSONObject().apply {

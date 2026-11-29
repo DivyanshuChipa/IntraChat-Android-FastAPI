@@ -57,6 +57,7 @@ enum class SettingsSection {
     CONNECTION,
     ACCOUNT,
     ADDITIONAL,
+    CUSTOMIZATION,
     ABOUT
 }
 
@@ -147,7 +148,8 @@ fun SettingsScreen(
     authViewModel: AuthViewModel = viewModel(),
     onLogoutConfirmed: () -> Unit,
     onBack: () -> Unit,
-    onNavigateToAbout: () -> Unit
+    onNavigateToAbout: () -> Unit,
+    onNavigateToWelcome: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager(context) }
@@ -180,6 +182,28 @@ fun SettingsScreen(
 
     // 🎛️ THUMB ARC KNOB STATE
     var isThumbArcKnobEnabled by remember { mutableStateOf(settingsManager.isThumbArcKnobEnabled()) }
+
+    // 🎨 CHAT WALLPAPER STATE (EXPERIMENTAL)
+    var isChatWallpaperEnabled by remember { mutableStateOf(settingsManager.isChatWallpaperEnabled()) }
+    var chatWallpaperType by remember { mutableStateOf(settingsManager.getChatWallpaperType()) }
+    var chatWallpaperDim by remember { mutableStateOf(settingsManager.getChatWallpaperDim()) }
+
+    val wallpaperPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val destFile = java.io.File(context.filesDir, "chat_wallpaper_custom.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    java.io.FileOutputStream(destFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                chatWallpaperType = "custom"
+                settingsManager.setChatWallpaperType("custom")
+            } catch (_: Exception) { }
+        }
+    }
 
     // 🎛️ CORNER JOG DIAL STATE
     var isCornerJogDialEnabled by remember { mutableStateOf(settingsManager.isCornerJogDialEnabled()) }
@@ -236,11 +260,7 @@ fun SettingsScreen(
                 window.statusBarColor = backgroundColor.toArgb()
                 insetsController.isAppearanceLightStatusBars = !isDark
             } else {
-                if (!isDark) {
-                    window.statusBarColor = Color.Black.toArgb()
-                } else {
-                    window.statusBarColor = backgroundColor.toArgb()
-                }
+                window.statusBarColor = if (isDark) backgroundColor.toArgb() else Color(0xFF6741A8).toArgb()
             }
         }
     }
@@ -721,6 +741,106 @@ fun SettingsScreen(
             }
 
             // ==========================================
+            // 5. CUSTOMIZATION (CHAT WALLPAPER)
+            // ==========================================
+            CollapsibleSection(
+                title = "Customization",
+                icon = Icons.Default.Palette,
+                iconColor = Color(0xFFE91E63),
+                isExpanded = expandedSection == SettingsSection.CUSTOMIZATION,
+                onToggle = { expandedSection = if (expandedSection == SettingsSection.CUSTOMIZATION) SettingsSection.NONE else SettingsSection.CUSTOMIZATION }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Chat Wallpaper", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Custom background image in chat with adaptive contrast overlay.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Switch(
+                        checked = isChatWallpaperEnabled,
+                        onCheckedChange = { enabled ->
+                            isChatWallpaperEnabled = enabled
+                            settingsManager.setChatWallpaperEnabled(enabled)
+                        }
+                    )
+                }
+
+                AnimatedVisibility(visible = isChatWallpaperEnabled) {
+                    Column(modifier = Modifier.padding(top = 12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    chatWallpaperType = "preset_moon"
+                                    settingsManager.setChatWallpaperType("preset_moon")
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = if (chatWallpaperType == "preset_moon") {
+                                    ButtonDefaults.outlinedButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    )
+                                } else ButtonDefaults.outlinedButtonColors()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.NightsStay,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Purple Sky", fontSize = 12.sp)
+                            }
+
+                            OutlinedButton(
+                                onClick = { wallpaperPickerLauncher.launch("image/*") },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = if (chatWallpaperType == "custom") {
+                                    ButtonDefaults.outlinedButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    )
+                                } else ButtonDefaults.outlinedButtonColors()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoLibrary,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Gallery", fontSize = 12.sp)
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Text(
+                            text = "Overlay Dimmer: ${(chatWallpaperDim * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Slider(
+                            value = chatWallpaperDim,
+                            onValueChange = {
+                                chatWallpaperDim = it
+                                settingsManager.setChatWallpaperDim(it)
+                            },
+                            valueRange = 0f..0.85f
+                        )
+                    }
+                }
+            }
+
+            // ==========================================
             // 5. ABOUT
             // ==========================================
             CollapsibleSection(
@@ -734,6 +854,10 @@ fun SettingsScreen(
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onNavigateToAbout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(12.dp)) {
                     Text("View App Info & Licenses", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onNavigateToWelcome, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(12.dp)) {
+                    Text("Revisit Welcome Tour", color = MaterialTheme.colorScheme.onSecondaryContainer)
                 }
             }
         }

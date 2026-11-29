@@ -7,8 +7,10 @@ import android.util.Log
 import android.util.Patterns
 import android.widget.DatePicker
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,7 +21,6 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Forward
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.LocationOn
@@ -41,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.example.intra.R
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
@@ -57,15 +60,19 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageBubble(
     message: ChatMessage,
+    isSelected: Boolean = false,
     onVideoClick: (String) -> Unit = {},
     onImageClick: (String) -> Unit = {},
     onAudioClick: (String, String) -> Unit = { _, _ -> },
     onPdfClick: (String, String) -> Unit = { _, _ -> },
     onOptionSelected: (String) -> Unit = {},
-    onForwardClick: (ChatMessage) -> Unit = {}
+    onForwardClick: (ChatMessage) -> Unit = {},
+    onLongClick: (ChatMessage) -> Unit = {},
+    onBubbleClick: (ChatMessage) -> Unit = {}
 ) {
     val context = LocalContext.current
     val calendar = Calendar.getInstance()
@@ -212,31 +219,46 @@ fun MessageBubble(
         )
     }
 
-    val canForward = !message.isLoading && (
-        (message.type == "file" && !message.fileUrl.isNullOrBlank()) ||
-        (message.type == "text" && message.text.isNotBlank())
-    )
+    val fileName = message.fileName ?: "File"
+    val fileExtension = fileName.substringAfterLast(".", "").lowercase()
+
+    val isImage = fileExtension in listOf("jpg", "jpeg", "png", "gif", "webp")
+    val isVideo = fileExtension in listOf("mp4", "mkv", "avi", "mov", "webm")
+    val isAudio = fileExtension in listOf("mp3", "wav", "m4a", "flac", "aac", "ogg", "opus", "wma")
+    val isPdf = fileExtension == "pdf"
+
+    val canQuickForward = !message.isLoading &&
+        message.type == "file" &&
+        !message.fileUrl.isNullOrBlank() &&
+        (isImage || isVideo)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+                RoundedCornerShape(10.dp)
+            )
+            .combinedClickable(
+                onClick = { onBubbleClick(message) },
+                onLongClick = { onLongClick(message) }
+            )
             .padding(vertical = 4.dp),
         horizontalArrangement = if (message.isSelf) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (message.isSelf && canForward) {
+        if (message.isSelf && canQuickForward) {
             IconButton(
                 onClick = { onForwardClick(message) },
                 modifier = Modifier
-                    .padding(end = 4.dp)
-                    .size(28.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f), CircleShape)
+                    .padding(end = 2.dp)
+                    .size(32.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Forward,
+                    painter = painterResource(id = R.drawable.ic_forward_message),
                     contentDescription = "Forward",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -268,14 +290,6 @@ fun MessageBubble(
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
-
-                val fileName = message.fileName ?: "File"
-                val fileExtension = fileName.substringAfterLast(".", "").lowercase()
-
-                val isImage = fileExtension in listOf("jpg", "jpeg", "png", "gif", "webp")
-                val isVideo = fileExtension in listOf("mp4", "mkv", "avi", "mov", "webm")
-                val isAudio = fileExtension in listOf("mp3", "wav", "m4a", "flac", "aac", "ogg", "opus", "wma")
-                val isPdf = fileExtension == "pdf"
 
                 if (message.isLoading) {
                     if (message.localUri != null && (isImage || isVideo)) {
@@ -681,19 +695,18 @@ fun MessageBubble(
             }
         }
 
-        if (!message.isSelf && canForward) {
+        if (!message.isSelf && canQuickForward) {
             IconButton(
                 onClick = { onForwardClick(message) },
                 modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(28.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f), CircleShape)
+                    .padding(start = 2.dp)
+                    .size(32.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Forward,
+                    painter = painterResource(id = R.drawable.ic_forward_message),
                     contentDescription = "Forward",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

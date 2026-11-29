@@ -14,7 +14,7 @@ android {
         minSdk = 21
         targetSdk = 35
         versionCode = 6
-        versionName = "3.8.2"
+        versionName = "3.8.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -99,10 +99,10 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     // 🌐 SMB Network Sharing Client Library
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
-    // 📞 WebRTC Library
-    //implementation("com.mesibo.api:webrtc:1.0.5")
-    //Ya fir ye wala (jo standard hai):
-    implementation("com.mesibo.api:webrtc:1.0.5")
+    // 📞 WebRTC Library (16 KB page-size aligned for Android 15/16)
+    // Deprecated: com.mesibo.api:webrtc:1.0.5 (4 KB alignment only, fails 16 KB Play Store check)
+    // implementation("com.mesibo.api:webrtc:1.0.5")
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
 
     // Video Player (Media3 ExoPlayer)
     implementation("androidx.media3:media3-exoplayer:1.2.0")

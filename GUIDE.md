@@ -1,13 +1,33 @@
-# 🚀 Intra Backend - Beginner Guide (Windows + Linux)
+# 🚀 IntraLAN (Intra 4) - Complete User & Setup Guide
 
-Ye guide bilkul beginners ke liye hai. Isme aapko step-by-step milega:
-- virtual environment banega,
-- dependencies install hongi,
-- backend start hoga,
-- Linux me systemd service install/uninstall,
-- Windows me background me chalana + band karna.
+Ye guide **IntraLAN** ke naye users aur developers dono ke liye hai. Ab aapko manual IP type karne ya complex setup karne ki zarurat nahi hai!
 
 ---
+
+## ⚡ Quick Start (Easy Mode - Recommended)
+
+1. **IntraServer Download & Run Karein:**
+   - Apne **Windows PC (`.exe`)** ya **Android Device (`.apk`)** par **IntraServer** download karke start karein ([intralan.intratools.in](https://intralan.intratools.in)).
+2. **Same Wi-Fi se Connect Karein:**
+   - Ensure karein ki aapka phone aur server device **ek hi Wi-Fi router** (JioFiber, Airtel, BSNL, ya mobile hotspot) se connected hon.
+3. **Intra App Open Karein:**
+   - Pehli baar open karne par **Lumir** aapko Welcome Tour dikhayegi.
+   - App **automatically** aapka local server discover kar lega (zero manual IP setup)!
+
+---
+
+## 🌟 Key Features (Intra 4)
+- **Zero-Copy Media & Message Forwarding:** Images, videos aur text messages bina duplicate file banaye turant forward karein (Android + Web Chat).
+- **Lumir AI Assistant:** Voice aur text chat ke sath aapka personal offline AI companion.
+- **WebDrop & SMB Browser:** Browser se seedha phone/PC par high-speed file transfer.
+- **IntraPlay (IPTV Hub):** Bring Your Own Playlist (BYOP) — apni `.m3u` playlist add karke local network par stream karein.
+- **Auto-Start on Boot:** Phone restart hone par background service automatically reconnect ho jati hai.
+
+---
+
+# 🛠️ Developer / Manual Backend Guide (Windows + Linux)
+
+Agar aap source code se backend run karna chahte hain, toh niche diye gaye steps follow karein:
 
 ## 📦 Required cheezein
 

@@ -1,5 +1,6 @@
 package com.example.intra
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
@@ -7,6 +8,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -137,31 +140,41 @@ fun AudioPlayerDialog(
     val displayTitle = trackTitle ?: effectiveName.substringBeforeLast('.')
     val displayArtist = trackArtist ?: "Intra Music"
 
-    Dialog(
-        onDismissRequest = {
-            // Tapping outside docks to mini player pill
-            IntraAudioPlayerManager.hideFullPlayer()
-            onDismiss()
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    BackHandler {
+        IntraAudioPlayerManager.hideFullPlayer()
+        onDismiss()
+    }
+
+    val activity = context as? Activity
+    val hostWindow = activity?.window
+    val insetsController = remember(hostWindow) {
+        hostWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+    }
+
+    SideEffect {
+        hostWindow?.let { win ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                win.isNavigationBarContrastEnforced = false
+            }
+        }
+        insetsController?.isAppearanceLightStatusBars = false
+        insetsController?.isAppearanceLightNavigationBars = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.78f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    IntraAudioPlayerManager.hideFullPlayer()
+                    onDismiss()
+                }
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.78f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
-                        IntraAudioPlayerManager.hideFullPlayer()
-                        onDismiss()
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
             // Main Player Card
             Card(
                 modifier = Modifier
@@ -200,16 +213,16 @@ fun AudioPlayerDialog(
                         // LEFT GROUP: Intra Logo + "Music" badge, followed by Download button
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(13.dp)
                         ) {
                             // Intra Music Badge with official ic_vec2 vector
                             Surface(
                                 color = Color(0xFF6741A8).copy(alpha = 0.28f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(0.8.dp, Color(0xFFA855F7).copy(alpha = 0.45f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Image(
@@ -248,7 +261,7 @@ fun AudioPlayerDialog(
                         // RIGHT GROUP: Minimize & Close Buttons
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                             // Minimize button (Docks to bottom pill)
                             IconButton(
@@ -551,7 +564,6 @@ fun AudioPlayerDialog(
             }
         }
     }
-}
 
 /**
  * 💾 Helper: Saves audio to phone storage (`Downloads/Intra/`)

@@ -1,5 +1,6 @@
 package com.example.intra
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -12,6 +13,8 @@ import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -174,18 +177,29 @@ fun PdfViewerDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    BackHandler(onBack = onDismiss)
+
+    val activity = context as? Activity
+    val hostWindow = activity?.window
+    val insetsController = remember(hostWindow) {
+        hostWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+    }
+
+    SideEffect {
+        hostWindow?.let { win ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                win.isNavigationBarContrastEnforced = false
+            }
+        }
+        insetsController?.isAppearanceLightStatusBars = false
+        insetsController?.isAppearanceLightNavigationBars = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0F0C18)) // Deep Midnight OLED background
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF0F0C18)) // Deep Midnight OLED background
-        ) {
             if (isLoading) {
                 // 🔄 Loading Screen
                 Column(
@@ -417,7 +431,6 @@ fun PdfViewerDialog(
             }
         }
     }
-}
 
 /**
  * 📄 Individual PDF Page Card

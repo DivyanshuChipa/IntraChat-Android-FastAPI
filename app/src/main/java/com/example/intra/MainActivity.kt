@@ -50,7 +50,8 @@ enum class MainScreenDestination {
     IPTV,
     SETTINGS,
     CHAT,
-    CONTACTS
+    CONTACTS,
+    WELCOME
 }
 
 class MainActivity : ComponentActivity() {
@@ -218,6 +219,7 @@ class MainActivity : ComponentActivity() {
                     var showIntraHome by rememberSaveable { mutableStateOf(false) }
                     var showIptv by rememberSaveable { mutableStateOf(false) }
                     var currentChatReceiver by rememberSaveable { mutableStateOf<String?>(null) }
+                    var showWelcomeTour by rememberSaveable { mutableStateOf(!settingsManager.hasSeenOnboarding()) }
 
                     LaunchedEffect(callViewModel.isRinging.value) {
                         if (callViewModel.isRinging.value) ringtoneManager.start()
@@ -275,10 +277,22 @@ class MainActivity : ComponentActivity() {
                         onDispose { chatViewModel.onCallSignal = null }
                     }
 
-                    if (!isAuthenticated) {
-                        AuthScreen(viewModel = authViewModel, onAuthenticated = {})
+                    if (showWelcomeTour && !isAuthenticated) {
+                        WelcomeScreen(
+                            onFinish = {
+                                showWelcomeTour = false
+                                settingsManager.setHasSeenOnboarding(true)
+                            }
+                        )
+                    } else if (!isAuthenticated) {
+                        AuthScreen(
+                            viewModel = authViewModel,
+                            onAuthenticated = {},
+                            onShowWelcome = { showWelcomeTour = true }
+                        )
                     } else {
                         val currentDestination = when {
+                            showWelcomeTour -> MainScreenDestination.WELCOME
                             sharedUris.isNotEmpty() || sharedText.value != null -> MainScreenDestination.SHARE
                             callViewModel.callState.value.status != CallStatus.IDLE -> MainScreenDestination.CALL
                             showAbout -> MainScreenDestination.ABOUT
@@ -384,6 +398,13 @@ class MainActivity : ComponentActivity() {
 
                                     MainScreenDestination.IPTV -> IptvScreen(onBack = { showIptv = false })
 
+                                    MainScreenDestination.WELCOME -> WelcomeScreen(
+                                        onFinish = {
+                                            showWelcomeTour = false
+                                            settingsManager.setHasSeenOnboarding(true)
+                                        }
+                                    )
+
                                     MainScreenDestination.SETTINGS -> SettingsScreen(
                                         onLogoutConfirmed = {
                                             authViewModel.logout()
@@ -394,7 +415,8 @@ class MainActivity : ComponentActivity() {
                                             currentChatReceiver = null
                                         },
                                         onBack = { showSettings = false },
-                                        onNavigateToAbout = { showAbout = true }
+                                        onNavigateToAbout = { showAbout = true },
+                                        onNavigateToWelcome = { showWelcomeTour = true }
                                     )
 
                                     MainScreenDestination.CALL -> {

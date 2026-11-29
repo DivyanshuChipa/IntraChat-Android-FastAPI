@@ -48,6 +48,9 @@ interface ChatDao {
             android.util.Log.d("ChatDao", "Duplicate message ignored in DB")
         }
     }
+    @Query("DELETE FROM messages WHERE timestamp = :timestamp AND text = :text")
+    suspend fun deleteMessage(timestamp: Long, text: String)
+
     // 🆕 STEP 1A: Last Message Time Nikalne Ke Liye
     @Query("""
         SELECT MAX(timestamp) FROM messages 

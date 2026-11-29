@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -39,12 +40,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -82,8 +85,16 @@ fun VideoPlayerDialog(
     // Volume & Brightness State
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
-    var currentVolume by remember { mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
-    var currentBrightness by remember { mutableFloatStateOf(activity?.window?.attributes?.screenBrightness ?: 0.5f) }
+    var currentVolume by remember {
+        mutableFloatStateOf(
+            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+        )
+    }
+    var currentBrightness by remember {
+        mutableFloatStateOf(
+            activity?.window?.attributes?.screenBrightness ?: 0.5f
+        )
+    }
 
     // If brightness is automatic (-1), treat start as 0.5
     if (currentBrightness < 0) currentBrightness = 0.5f
@@ -93,11 +104,6 @@ fun VideoPlayerDialog(
 
     // Gesture temporary values
     var volumeDragAccumulator by remember { mutableFloatStateOf(0f) }
-
-    val window = activity?.window
-    val insetsController = remember(window) {
-        window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-    }
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -119,6 +125,7 @@ fun VideoPlayerDialog(
                     isControlsVisible = true
                 }
             }
+
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
@@ -132,24 +139,9 @@ fun VideoPlayerDialog(
             exoPlayer.removeListener(listener)
             exoPlayer.release()
 
-            // Restore system bars
-            insetsController?.show(WindowInsetsCompat.Type.systemBars())
-
             // Reset orientation
             if (originalOrientation != null) {
                 activity.requestedOrientation = originalOrientation
-            }
-        }
-    }
-
-    // Toggle System Bars
-    LaunchedEffect(isControlsVisible) {
-        if (insetsController != null) {
-            if (isControlsVisible) {
-                insetsController.show(WindowInsetsCompat.Type.systemBars())
-            } else {
-                insetsController.hide(WindowInsetsCompat.Type.systemBars())
-                insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             }
         }
     }
@@ -173,324 +165,366 @@ fun VideoPlayerDialog(
     }
 
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    BackHandler(onBack = onDismiss)
+
+    val hostWindow = activity?.window
+    val insetsController = remember(hostWindow) {
+        hostWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
+    }
+
+    SideEffect {
+        insetsController?.isAppearanceLightStatusBars = false
+        insetsController?.isAppearanceLightNavigationBars = false
+    }
+
+    DisposableEffect(insetsController) {
+        onDispose {
+            insetsController?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    LaunchedEffect(isControlsVisible, insetsController) {
+        if (isControlsVisible) {
+            insetsController?.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            insetsController?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
     ) {
-        Box(
+        // 1. Video Surface
+        AndroidView(
+            factory = {
+                PlayerView(context).apply {
+                    player = exoPlayer
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    useController = false // Custom controls
+                    this.resizeMode = resizeMode
+                    keepScreenOn = true
+                }
+            },
+            update = { view ->
+                view.resizeMode = resizeMode
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
-        ) {
-            // 1. Video Surface
-            AndroidView(
-                factory = {
-                    PlayerView(context).apply {
-                        player = exoPlayer
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        useController = false // Custom controls
-                        this.resizeMode = resizeMode
-                        keepScreenOn = true
-                    }
-                },
-                update = { view ->
-                    view.resizeMode = resizeMode
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { offset ->
-                                val width = size.width
-                                if (offset.x < width / 2) {
-                                    isChangingBrightness = true
-                                    currentBrightness = activity?.window?.attributes?.screenBrightness ?: 0.5f
-                                    if (currentBrightness < 0) currentBrightness = 0.5f
-                                } else {
-                                    isChangingVolume = true
-                                    currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
-                                    volumeDragAccumulator = 0f
-                                }
-                            },
-                            onDragEnd = {
-                                isChangingBrightness = false
-                                isChangingVolume = false
-                            },
-                            onDragCancel = {
-                                isChangingBrightness = false
-                                isChangingVolume = false
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                // dragAmount is -ve for up, +ve for down
-                                // We want Up to increase, Down to decrease.
-                                val delta = -dragAmount / size.height // Normalized delta
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { offset ->
+                            val width = size.width
+                            if (offset.x < width / 2) {
+                                isChangingBrightness = true
+                                currentBrightness =
+                                    activity?.window?.attributes?.screenBrightness ?: 0.5f
+                                if (currentBrightness < 0) currentBrightness = 0.5f
+                            } else {
+                                isChangingVolume = true
+                                currentVolume =
+                                    audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        .toFloat()
+                                volumeDragAccumulator = 0f
+                            }
+                        },
+                        onDragEnd = {
+                            isChangingBrightness = false
+                            isChangingVolume = false
+                        },
+                        onDragCancel = {
+                            isChangingBrightness = false
+                            isChangingVolume = false
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            // dragAmount is -ve for up, +ve for down
+                            // We want Up to increase, Down to decrease.
+                            val delta = -dragAmount / size.height // Normalized delta
 
-                                if (isChangingBrightness) {
-                                    currentBrightness = (currentBrightness + delta * 2).coerceIn(0.01f, 1f)
-                                    val lp = activity?.window?.attributes
-                                    lp?.screenBrightness = currentBrightness
-                                    activity?.window?.attributes = lp
-                                } else if (isChangingVolume) {
-                                    // Volume steps are discrete
-                                    val range = maxVolume.toFloat()
-                                    volumeDragAccumulator += (-dragAmount / size.height) * range * 1.5f // sensitivity
+                            if (isChangingBrightness) {
+                                currentBrightness =
+                                    (currentBrightness + delta * 2).coerceIn(0.01f, 1f)
+                                val lp = activity?.window?.attributes
+                                lp?.screenBrightness = currentBrightness
+                                activity?.window?.attributes = lp
+                            } else if (isChangingVolume) {
+                                // Volume steps are discrete
+                                val range = maxVolume.toFloat()
+                                volumeDragAccumulator += (-dragAmount / size.height) * range * 1.5f // sensitivity
 
-                                    if (kotlin.math.abs(volumeDragAccumulator) > 0.5f) {
-                                        val step = volumeDragAccumulator.toInt()
-                                        if (step != 0) {
-                                            val newVol = (currentVolume + step).coerceIn(0f, maxVolume.toFloat())
-                                            if (newVol != currentVolume) {
-                                                currentVolume = newVol
-                                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol.toInt(), 0)
-                                                volumeDragAccumulator -= step
-                                            }
+                                if (kotlin.math.abs(volumeDragAccumulator) > 0.5f) {
+                                    val step = volumeDragAccumulator.toInt()
+                                    if (step != 0) {
+                                        val newVol =
+                                            (currentVolume + step).coerceIn(0f, maxVolume.toFloat())
+                                        if (newVol != currentVolume) {
+                                            currentVolume = newVol
+                                            audioManager.setStreamVolume(
+                                                AudioManager.STREAM_MUSIC,
+                                                newVol.toInt(),
+                                                0
+                                            )
+                                            volumeDragAccumulator -= step
                                         }
                                     }
                                 }
                             }
-                        )
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onDoubleTap = { offset ->
-                                val width = size.width
-                                // Avoid seeking if we were just dragging? (Handled by separate gesture detectors usually)
-                                if (offset.x < width / 3) {
-                                    // Rewind 10s
-                                    exoPlayer.seekTo((exoPlayer.currentPosition - 10000).coerceAtLeast(0))
-                                    showRewindAnim = true
-                                } else if (offset.x > 2 * width / 3) {
-                                    // Forward 10s
-                                    exoPlayer.seekTo((exoPlayer.currentPosition + 10000).coerceAtMost(duration))
-                                    showForwardAnim = true
-                                } else {
-                                    // Center double tap (Toggle Play/Pause)
-                                     if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                }
-                            },
-                            onTap = {
-                                isControlsVisible = !isControlsVisible
+                        }
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = { offset ->
+                            val width = size.width
+                            // Avoid seeking if we were just dragging? (Handled by separate gesture detectors usually)
+                            if (offset.x < width / 3) {
+                                // Rewind 10s
+                                exoPlayer.seekTo((exoPlayer.currentPosition - 10000).coerceAtLeast(0))
+                                showRewindAnim = true
+                            } else if (offset.x > 2 * width / 3) {
+                                // Forward 10s
+                                exoPlayer.seekTo(
+                                    (exoPlayer.currentPosition + 10000).coerceAtMost(
+                                        duration
+                                    )
+                                )
+                                showForwardAnim = true
+                            } else {
+                                // Center double tap (Toggle Play/Pause)
+                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                             }
-                        )
-                    }
+                        },
+                        onTap = {
+                            isControlsVisible = !isControlsVisible
+                        }
+                    )
+                }
+        )
+
+        // 2. Buffering Indicator
+        if (isBuffering) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.White
             )
+        }
 
-            // 2. Buffering Indicator
-            if (isBuffering) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White
-                )
-            }
-
-            // 3. Gesture Indicators (Volume/Brightness)
-            AnimatedVisibility(
-                visible = isChangingBrightness || isChangingVolume,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.Center)
+        // 3. Gesture Indicators (Volume/Brightness)
+        AnimatedVisibility(
+            visible = isChangingBrightness || isChangingVolume,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(120.dp)
-                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = if (isChangingBrightness) Icons.Default.BrightnessMedium else Icons.Default.VolumeUp,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        LinearProgressIndicator(
-                            progress = if (isChangingBrightness) currentBrightness else currentVolume / maxVolume.toFloat(),
-                            color = Color.White,
-                            trackColor = Color.Gray.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                         Text(
-                            text = if (isChangingBrightness) "${(currentBrightness * 100).toInt()}%" else "${currentVolume.toInt()}",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = if (isChangingBrightness) Icons.Default.BrightnessMedium else Icons.Default.VolumeUp,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    LinearProgressIndicator(
+                        progress = if (isChangingBrightness) currentBrightness else currentVolume / maxVolume.toFloat(),
+                        color = Color.White,
+                        trackColor = Color.Gray.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = if (isChangingBrightness) "${(currentBrightness * 100).toInt()}%" else "${currentVolume.toInt()}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
+        }
 
-            // 4. Seek Animations (Overlay)
-            SeekAnimationOverlay(
-                visible = showRewindAnim,
-                text = "-10s",
-                icon = Icons.Default.Replay10,
-                alignment = Alignment.CenterStart,
-                onFinished = { showRewindAnim = false }
-            )
-            SeekAnimationOverlay(
-                visible = showForwardAnim,
-                text = "+10s",
-                icon = Icons.Default.Forward10,
-                alignment = Alignment.CenterEnd,
-                onFinished = { showForwardAnim = false }
-            )
+        // 4. Seek Animations (Overlay)
+        SeekAnimationOverlay(
+            visible = showRewindAnim,
+            text = "-10s",
+            icon = Icons.Default.Replay10,
+            alignment = Alignment.CenterStart,
+            onFinished = { showRewindAnim = false }
+        )
+        SeekAnimationOverlay(
+            visible = showForwardAnim,
+            text = "+10s",
+            icon = Icons.Default.Forward10,
+            alignment = Alignment.CenterEnd,
+            onFinished = { showForwardAnim = false }
+        )
 
-            // 4. Custom Controls Overlay
-            AnimatedVisibility(
-                visible = isControlsVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize()
+        // 4. Custom Controls Overlay
+        AnimatedVisibility(
+            visible = isControlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.4f))
             ) {
-                Box(
+                // Top Bar
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.4f))
-                ) {
-                    // Top Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
-                                )
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
                             )
-                            .padding(top = 40.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, "Close", tint = Color.White)
-                        }
+                        )
+                        .statusBarsPadding()
+                        .displayCutoutPadding()
+                        .padding(top = 12.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, "Close", tint = Color.White)
+                    }
 
-                        Row {
-                            // Resize Toggle Button
-                            IconButton(
-                                onClick = {
-                                    resizeMode = when (resizeMode) {
-                                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    }
-                                    Toast.makeText(context, when(resizeMode) {
+                    Row {
+                        // Resize Toggle Button
+                        IconButton(
+                            onClick = {
+                                resizeMode = when (resizeMode) {
+                                    AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                }
+                                Toast.makeText(
+                                    context, when (resizeMode) {
                                         AspectRatioFrameLayout.RESIZE_MODE_FIT -> "Fit to Screen"
                                         AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom to Fill"
                                         else -> "Stretch to Fill"
-                                    }, Toast.LENGTH_SHORT).show()
-                                }
-                            ) {
-                                Icon(Icons.Default.AspectRatio, "Resize", tint = Color.White)
+                                    }, Toast.LENGTH_SHORT
+                                ).show()
                             }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // Rotate Button
-                            IconButton(
-                                onClick = {
-                                    if (isLandscape) {
-                                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                        isLandscape = false
-                                    } else {
-                                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                        isLandscape = true
-                                    }
-                                }
-                            ) {
-                                Icon(Icons.Default.ScreenRotation, "Rotate", tint = Color.White)
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            IconButton(onClick = { shareVideoLink(context, videoUrl) }) {
-                                Icon(Icons.Default.Share, "Share", tint = Color.White)
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(onClick = { downloadVideo(context, videoUrl) }) {
-                                Icon(Icons.Default.Download, "Download", tint = Color.White)
-                            }
-                        }
-                    }
-
-                    // Center Play/Pause
-                    IconButton(
-                        onClick = {
-                            if (isPlaying) exoPlayer.pause() else exoPlayer.play()
-                        },
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(64.dp)
-                            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-
-                    // Bottom Bar (Seekbar + Time)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))
-                                )
-                            )
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = formatVideoTime(currentPosition),
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = formatVideoTime(duration),
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
+                            Icon(Icons.Default.AspectRatio, "Resize", tint = Color.White)
                         }
 
-                        Slider(
-                            value = currentPosition.toFloat(),
-                            onValueChange = {
-                                isDragging = true
-                                isControlsVisible = true // keep controls visible while seeking
-                                currentPosition = it.toLong()
-                            },
-                            onValueChangeFinished = {
-                                isDragging = false
-                                exoPlayer.seekTo(currentPosition)
-                            },
-                            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = Color.White,
-                                inactiveTrackColor = Color.Gray
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        // Rotate Button
+                        IconButton(
+                            onClick = {
+                                if (isLandscape) {
+                                    activity?.requestedOrientation =
+                                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                    isLandscape = false
+                                } else {
+                                    activity?.requestedOrientation =
+                                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                    isLandscape = true
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.ScreenRotation, "Rotate", tint = Color.White)
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        IconButton(onClick = { shareVideoLink(context, videoUrl) }) {
+                            Icon(Icons.Default.Share, "Share", tint = Color.White)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(onClick = { downloadVideo(context, videoUrl) }) {
+                            Icon(Icons.Default.Download, "Download", tint = Color.White)
+                        }
+                    }
+                }
+
+                // Center Play/Pause
+                IconButton(
+                    onClick = {
+                        if (isPlaying) exoPlayer.pause() else exoPlayer.play()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(64.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+
+                // Bottom Bar (Seekbar + Time)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))
                             )
                         )
+                        .navigationBarsPadding()
+                        .displayCutoutPadding()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatVideoTime(currentPosition),
+                            color = Color.White,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = formatVideoTime(duration),
+                            color = Color.White,
+                            fontSize = 12.sp
+                        )
                     }
+
+                    Slider(
+                        value = currentPosition.toFloat(),
+                        onValueChange = {
+                            isDragging = true
+                            isControlsVisible = true // keep controls visible while seeking
+                            currentPosition = it.toLong()
+                        },
+                        onValueChangeFinished = {
+                            isDragging = false
+                            exoPlayer.seekTo(currentPosition)
+                        },
+                        valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color.Gray
+                        )
+                    )
                 }
             }
         }
     }
 }
+
 
 @Composable
 fun SeekAnimationOverlay(
@@ -528,6 +562,7 @@ fun SeekAnimationOverlay(
         }
     }
 }
+
 
 // Helper: Format Time (mm:ss)
 fun formatVideoTime(ms: Long): String {

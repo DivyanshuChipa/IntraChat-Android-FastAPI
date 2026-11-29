@@ -17,20 +17,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forward
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +58,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
@@ -80,19 +84,22 @@ fun ChatScreen(
     onStartCall: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val listState = rememberLazyListState()
     var videoUrlToPlay by remember { mutableStateOf<String?>(null) }
     var imageUrlToView by remember { mutableStateOf<String?>(null) }
     var pdfToView by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var messageToForward by remember { mutableStateOf<ChatMessage?>(null) }
 
     // 🔙 System Back Button / Edge Swipe Gesture Handler
     BackHandler {
         when {
+            messageToForward != null -> messageToForward = null
+            selectedMessage != null -> selectedMessage = null
             videoUrlToPlay != null -> videoUrlToPlay = null
             imageUrlToView != null -> imageUrlToView = null
             pdfToView != null -> pdfToView = null
-            messageToForward != null -> messageToForward = null
             else -> onBackClick()
         }
     }
@@ -111,12 +118,7 @@ fun ChatScreen(
                 window.statusBarColor = backgroundColor.toArgb()
                 insetsController.isAppearanceLightStatusBars = !isDark
             } else {
-                if (!isDark) {
-                    window.statusBarColor = Color.Black.toArgb()
-                } else {
-                    window.statusBarColor = backgroundColor.toArgb()
-                }
-
+                window.statusBarColor = if (isDark) backgroundColor.toArgb() else Color(0xFF6741A8).toArgb()
             }
         }
     }
@@ -174,65 +176,61 @@ fun ChatScreen(
         )
     }
 
-    messageToForward?.let { msg ->
-        val candidates = forwardContacts.filter {
-            it != viewModel.currentUsername && it != receiverName
-        }
-        AlertDialog(
-            onDismissRequest = { messageToForward = null },
-            icon = { Icon(Icons.Default.Forward, contentDescription = null) },
-            title = { Text("Forward to...") },
-            text = {
-                if (candidates.isEmpty()) {
-                    Text("No other contacts available.")
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                        items(candidates) { targetUser ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.forwardMessage(msg, targetUser)
-                                        Toast.makeText(context, "Forwarded to $targetUser", Toast.LENGTH_SHORT).show()
-                                        messageToForward = null
-                                    }
-                                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = when {
-                                        targetUser.equals("Lumir", ignoreCase = true) -> Icons.Default.SmartToy
-                                        targetUser == "Family Group" -> Icons.Default.Group
-                                        else -> Icons.Default.Person
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = targetUser,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { messageToForward = null }) {
-                    Text("Cancel")
-                }
+    if (messageToForward != null) {
+        ShareScreen(
+            forwardMessage = messageToForward,
+            onBack = { messageToForward = null },
+            onSend = { targetUser ->
+                viewModel.forwardMessage(messageToForward!!, targetUser)
+                Toast.makeText(context, "Forwarded to $targetUser", Toast.LENGTH_SHORT).show()
+                messageToForward = null
+                selectedMessage = null
             }
         )
+        return
     }
-
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selectedMessage != null) {
+                TopAppBar(
+                    title = { Text("1 selected", fontSize = 18.sp) },
+                    navigationIcon = {
+                        IconButton(onClick = { selectedMessage = null }) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel selection")
+                        }
+                    },
+                    actions = {
+                        val activeMsg = selectedMessage!!
+                        if (activeMsg.text.isNotBlank() && activeMsg.type != "file") {
+                            IconButton(onClick = {
+                                clipboardManager.setText(AnnotatedString(activeMsg.text))
+                                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                selectedMessage = null
+                            }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Copy")
+                            }
+                        }
+                        IconButton(onClick = {
+                            messageToForward = activeMsg
+                            selectedMessage = null
+                        }) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_forward_message),
+                                contentDescription = "Forward"
+                            )
+                        }
+                        IconButton(onClick = {
+                            viewModel.deleteMessage(activeMsg)
+                            Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
+                            selectedMessage = null
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete")
+                        }
+                    }
+                )
+            } else {
+                TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Avatar Photo in TopBar
@@ -311,6 +309,7 @@ fun ChatScreen(
                     }
                 }
             )
+            }
         },
         bottomBar = {
             MessageInputBar(
@@ -320,15 +319,53 @@ fun ChatScreen(
             )
         }
     ) { padding ->
-        Column(
+        val chatContext = LocalContext.current
+        val chatSettings = remember { SettingsManager(chatContext) }
+        val isWallpaperEnabled = remember { chatSettings.isChatWallpaperEnabled() }
+        val wallpaperType = remember { chatSettings.getChatWallpaperType() }
+        val wallpaperDim = remember { chatSettings.getChatWallpaperDim() }
+        val isDarkChat = isSystemInDarkTheme()
+
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
+            if (isWallpaperEnabled) {
+                val wallpaperData: Any? = if (wallpaperType == "custom") {
+                    val customFile = java.io.File(chatContext.filesDir, "chat_wallpaper_custom.jpg")
+                    if (customFile.exists()) customFile else R.drawable.converted_image_purple_sky_with_moon
+                } else {
+                    R.drawable.converted_image_purple_sky_with_moon
+                }
+
+                AsyncImage(
+                    model = ImageRequest.Builder(chatContext)
+                        .data(wallpaperData)
+                        .crossfade(false)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Adaptive contrast scrim (Zero GPU blur overhead)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            (if (isDarkChat) Color.Black else Color.White).copy(alpha = wallpaperDim)
+                        )
+                )
+            }
+
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Bottom,
                 contentPadding = PaddingValues(
                     start = 8.dp,
                     end = 8.dp,
@@ -349,12 +386,19 @@ fun ChatScreen(
 
                     MessageBubble(
                         message = msg,
+                        isSelected = selectedMessage == msg,
                         onVideoClick = { url -> videoUrlToPlay = url },
                         onImageClick = { url -> imageUrlToView = url },
                         onAudioClick = { url, name -> IntraAudioPlayerManager.play(context, url, name) },
                         onPdfClick = { url, name -> pdfToView = Pair(url, name) },
                         onOptionSelected = { cmd -> viewModel.sendOptionCommand(receiverName, cmd) },
-                        onForwardClick = { messageToForward = it }
+                        onForwardClick = { messageToForward = it },
+                        onLongClick = { selectedMessage = if (selectedMessage == it) null else it },
+                        onBubbleClick = {
+                            if (selectedMessage != null) {
+                                selectedMessage = if (selectedMessage == it) null else it
+                            }
+                        }
                     )
                 }
 

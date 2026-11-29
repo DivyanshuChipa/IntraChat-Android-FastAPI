@@ -1,6 +1,7 @@
 package com.example.intra
 
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -8,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,14 +17,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.request.videoFrameMillis
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 
@@ -32,6 +39,7 @@ fun ShareScreen(
     sharedUris: List<Uri> = emptyList(),
     sharedText: String? = null,
     mimeType: String? = null,
+    forwardMessage: ChatMessage? = null,
     onBack: () -> Unit,
     onSend: (String) -> Unit
 ) {
@@ -41,6 +49,25 @@ fun ShareScreen(
 
     val isDark = isSystemInDarkTheme()
     val colorScheme = MaterialTheme.colorScheme
+
+    // 🎨 Clean Material 3 TopBar matching ContactListScreen (Zero status bar flicker)
+    val topBarColor = colorScheme.surface
+    val topBarBrandColor = if (isDark) colorScheme.primary else Color(0xFF6741A8)
+    val topBarIconColor = if (isDark) colorScheme.onSurface else Color(0xFF6741A8)
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as android.app.Activity).window
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                window.statusBarColor = topBarColor.toArgb()
+                insetsController.isAppearanceLightStatusBars = !isDark
+            } else {
+                window.statusBarColor = if (isDark) topBarColor.toArgb() else Color(0xFF6741A8).toArgb()
+            }
+        }
+    }
 
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager(context) }
@@ -68,27 +95,35 @@ fun ShareScreen(
     }
 
     Scaffold(
+        containerColor = colorScheme.surface,
         topBar = {
-            Box(modifier = Modifier.background(primaryGradient)) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            if (sharedText != null) "Share Text" else "Share Files (${sharedUris.size})",
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        titleContentColor = Color.White,
-                        navigationIconContentColor = Color.White
+            TopAppBar(
+                title = {
+                    Text(
+                        when {
+                            forwardMessage != null && forwardMessage.type == "file" -> "Forward Media"
+                            forwardMessage != null -> "Forward Message"
+                            sharedText != null -> "Share Text"
+                            else -> "Share Files (${sharedUris.size})"
+                        },
+                        color = topBarBrandColor,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp
                     )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = topBarIconColor
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = topBarColor
                 )
-            }
+            )
         },
         bottomBar = {
             Surface(
@@ -127,7 +162,8 @@ fun ShareScreen(
                                 Icon(Icons.Default.Send, contentDescription = null, tint = Color.White)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    "Send to ${selectedRecipient ?: "..."}",
+                                    if (forwardMessage != null) "Forward to ${selectedRecipient ?: "..."}"
+                                    else "Send to ${selectedRecipient ?: "..."}",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                     color = Color.White
@@ -146,7 +182,19 @@ fun ShareScreen(
                 .background(if (isDark) Color(0xFF121212) else Color(0xFFF8F9FA))
         ) {
             // Preview Section
-            if (sharedText != null) {
+            val previewText = forwardMessage?.takeIf { it.type != "file" }?.text ?: sharedText
+            if (forwardMessage != null && forwardMessage.type == "file" && !forwardMessage.fileUrl.isNullOrBlank()) {
+                val baseUrl = settingsManager.getBaseUrl().removeSuffix("/")
+                val fullUrl = if (forwardMessage.fileUrl.startsWith("http")) {
+                    forwardMessage.fileUrl
+                } else {
+                    baseUrl + forwardMessage.fileUrl
+                }
+                val fileName = forwardMessage.fileName ?: "File"
+                Box(modifier = Modifier.padding(16.dp)) {
+                    ForwardMediaPreviewItem(fullUrl, fileName, isDark)
+                }
+            } else if (previewText != null) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -165,7 +213,7 @@ fun ShareScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            sharedText,
+                            previewText,
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 6,
                             overflow = TextOverflow.Ellipsis,
@@ -286,6 +334,79 @@ fun FilePreviewItem(uri: Uri, name: String, mimeType: String?, isDark: Boolean) 
                             tint = if (isDark) Color.Gray else Color.LightGray
                         )
                     }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isDark) Color.LightGray else Color.DarkGray
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ForwardMediaPreviewItem(fullUrl: String, name: String, isDark: Boolean) {
+    val context = LocalContext.current
+    val ext = name.substringAfterLast(".", "").lowercase()
+    val isImage = ext in listOf("jpg", "jpeg", "png", "gif", "webp")
+    val isVideo = ext in listOf("mp4", "mkv", "avi", "mov", "webm")
+
+    Card(
+        modifier = Modifier
+            .width(160.dp)
+            .height(190.dp),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) Color(0xFF252525) else Color.White
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(if (isDark) Color(0xFF333333) else Color(0xFFF1F1F1)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isImage || isVideo) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(fullUrl)
+                            .videoFrameMillis(1500)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    if (isVideo) {
+                        Icon(
+                            Icons.Default.PlayCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(44.dp),
+                            tint = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+                } else {
+                    Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = if (isDark) Color.Gray else Color.LightGray
+                    )
                 }
             }
 

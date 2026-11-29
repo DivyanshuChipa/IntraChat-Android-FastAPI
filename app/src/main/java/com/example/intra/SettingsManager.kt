@@ -20,11 +20,15 @@ class SettingsManager(context: Context) {
         const val KEY_LOCATION_ENABLED = "location_services_enabled" // 📍 NEW KEY
         const val KEY_IPTV_ENABLED = "iptv_hub_enabled" // 📺 IPTV KEY
         const val KEY_IPTV_PLAYLIST_URL = "iptv_playlist_url"
-        const val DEFAULT_IPTV_PLAYLIST_URL = "https://iptv-org.github.io/iptv/countries/in.m3u"
+        const val DEFAULT_IPTV_PLAYLIST_URL = ""
         const val KEY_LEFT_HAND_MODE = "left_hand_mode_enabled" // 🖐️ Left-Handed Mode KEY
         const val KEY_SWIPE_TO_CALL_ENABLED = "swipe_to_call_enabled" // 📞 Swipe to Call KEY
         const val KEY_THUMB_ARC_KNOB_ENABLED = "thumb_arc_knob_enabled" // 🎛️ Thumb Arc Knob KEY
         const val KEY_CORNER_JOG_DIAL_ENABLED = "corner_jog_dial_enabled" // 🎛️ Corner Jog Dial KEY
+        const val KEY_HAS_SEEN_ONBOARDING = "has_seen_onboarding" // 🚀 Onboarding Tour KEY
+        const val KEY_CHAT_WALLPAPER_ENABLED = "chat_wallpaper_enabled" // 🎨 Chat Wallpaper KEY
+        const val KEY_CHAT_WALLPAPER_TYPE = "chat_wallpaper_type" // "preset_moon" | "custom"
+        const val KEY_CHAT_WALLPAPER_DIM = "chat_wallpaper_dim" // 0.0f..0.85f
     }
 
     // --- EXISTING AUTH METHODS ---
@@ -165,5 +169,39 @@ class SettingsManager(context: Context) {
 
     fun setCornerJogDialEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_CORNER_JOG_DIAL_ENABLED, enabled).apply()
+    }
+
+    // 🚀 ONBOARDING WELCOME TOUR
+    fun hasSeenOnboarding(): Boolean {
+        return prefs.getBoolean(KEY_HAS_SEEN_ONBOARDING, false)
+    }
+
+    fun setHasSeenOnboarding(seen: Boolean) {
+        prefs.edit().putBoolean(KEY_HAS_SEEN_ONBOARDING, seen).apply()
+    }
+
+    // 🎨 CHAT WALLPAPER
+    fun isChatWallpaperEnabled(): Boolean {
+        return prefs.getBoolean(KEY_CHAT_WALLPAPER_ENABLED, true) // Default ON
+    }
+
+    fun setChatWallpaperEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CHAT_WALLPAPER_ENABLED, enabled).apply()
+    }
+
+    fun getChatWallpaperType(): String {
+        return prefs.getString(KEY_CHAT_WALLPAPER_TYPE, "preset_moon") ?: "preset_moon"
+    }
+
+    fun setChatWallpaperType(type: String) {
+        prefs.edit().putString(KEY_CHAT_WALLPAPER_TYPE, type).apply()
+    }
+
+    fun getChatWallpaperDim(): Float {
+        return prefs.getFloat(KEY_CHAT_WALLPAPER_DIM, 0.35f)
+    }
+
+    fun setChatWallpaperDim(dim: Float) {
+        prefs.edit().putFloat(KEY_CHAT_WALLPAPER_DIM, dim.coerceIn(0f, 0.85f)).apply()
     }
 }
