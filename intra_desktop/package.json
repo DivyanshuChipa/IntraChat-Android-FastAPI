@@ -1,0 +1,11 @@
+{
+  "name": "intra-desktop",
+  "version": "1.0.0",
+  "description": "IntraLAN Desktop Client (Tauri)",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
