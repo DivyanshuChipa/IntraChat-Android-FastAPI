@@ -61,7 +61,7 @@ if not ADMIN_SECRET:
         print("=" * 65 + "\n")
     else:
         ADMIN_SECRET = get_admin_key_db()
-        print(f"🔐 Admin Secret loaded from DB (Persistent across restarts)")
+        print(f"🔐 Admin Secret loaded from DB (Persistent): {ADMIN_SECRET}")
 else:
     print(f"🔐 Admin Secret: {ADMIN_SECRET} (Loaded from Environment/.env)")
 

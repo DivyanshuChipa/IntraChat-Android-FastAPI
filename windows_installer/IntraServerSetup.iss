@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6 (https://jrsoftware.org/isdl.php)
 
 #define MyAppName "Intra Server"
-#define MyAppVersion "3.8.3"
+#define MyAppVersion "3.8.6"
 #define MyAppPublisher "IntraChat"
 #define MyAppExeName "IntraServer.exe"
 
@@ -34,18 +34,22 @@ Name: "firewallrule"; Description: "Allow Intra Server through Windows Firewall 
 [Files]
 ; Dist folder contents produced by build_windows_dist.py
 Source: "..\dist\IntraServer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\intra_desktop\src-tauri\target\release\intra_desktop.exe"; DestDir: "{app}"; DestName: "IntraLAN.exe"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\assets\intraserver-256x256.ico"
+Name: "{group}\IntraLAN Desktop"; Filename: "{app}\IntraLAN.exe"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; IconFilename: "{app}\assets\intraserver-256x256.ico"
+Name: "{autodesktop}\IntraLAN Desktop"; Filename: "{app}\IntraLAN.exe"; Tasks: desktopicon
 
 [Run]
 ; Add Windows Firewall inbound rule for Port 8000
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""IntraServer"" dir=in action=allow protocol=TCP localport=8000"; Tasks: firewallrule; Flags: runhidden
 ; Option to launch after installation
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\IntraLAN.exe"; Description: "Launch IntraLAN Desktop"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallRun]
 ; Remove Windows Firewall rule upon uninstall

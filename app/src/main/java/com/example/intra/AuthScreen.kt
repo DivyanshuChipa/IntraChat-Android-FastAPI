@@ -1,6 +1,7 @@
 package com.example.intra
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -94,7 +97,6 @@ fun AuthScreen(
 
     val isDark = isSystemInDarkTheme()
     val neonPurple = Color(0xFF7A00FF)
-    val cardColor = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFAF7FF)
 
     val bgGradient = if (isDark) {
         listOf(Color(0xFF0F001F), Color(0xFF1A0033))
@@ -123,18 +125,39 @@ fun AuthScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(colors = bgGradient)),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        // 🌌 Purple Sky with Moon Background Image
+        Image(
+            painter = painterResource(id = R.drawable.converted_image_purple_sky_with_moon),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Subtle dark overlay to ensure card readability & contrast
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.45f),
+                            Color.Black.copy(alpha = 0.65f)
+                        )
+                    )
+                )
+        )
 
         Card(
             modifier = Modifier
                 .padding(24.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = cardColor),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isDark) Color(0xFF1E1E1E).copy(alpha = 0.92f) else Color(0xFFFAF7FF).copy(alpha = 0.95f)
+            ),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
 

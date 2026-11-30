@@ -1,7 +1,7 @@
 <div align="center">
 
 # ⚡ Intra — The Autonomous LAN Super-App Ecosystem
-**Private Messaging • Phone-Hosted Server • Zero-Friction WebDrop • Offline AI • SMB & IPTV**
+**Private Messaging • Phone-Hosted Server • Desktop & Web Clients • Zero-Friction WebDrop • Offline AI • SMB & IPTV**
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.101.0-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ktor](https://img.shields.io/badge/Ktor-Embedded%20Server-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://ktor.io/)
@@ -73,7 +73,7 @@ graph TD
 
     subgraph Clients
         B1[Android Intra Client\nJetpack Compose + WebRTC]
-        B2[Web Client\nVanilla HTML5 / Modern JS]
+        B2[Web & Desktop Client\nVanilla HTML5 / Tauri App]
         B3[WebDrop Portal\nZero-Login Guest Share]
         B4[PySide6 Admin Panel\nDesktop Manager]
     end

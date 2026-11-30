@@ -45,3 +45,8 @@ dist/
 windows_installer/Output/
 windows_installer/runtime/
 
+
+# Tauri Desktop Build & Dependencies
+intra_desktop/src-tauri/target/
+intra_desktop/src-tauri/gen/
+intra_desktop/node_modules/
