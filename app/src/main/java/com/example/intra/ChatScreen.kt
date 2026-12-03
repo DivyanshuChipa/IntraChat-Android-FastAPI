@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -234,14 +235,16 @@ fun ChatScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Avatar Photo in TopBar
+                        val isReceiverOnline = receiverName == "Lumir" || viewModel.onlineUsers.value.contains(receiverName)
                         val avatarBg = if (isDark) Color(0xFF2A2B33) else Color(0xFFEDE7F6)
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .background(avatarBg, CircleShape)
-                                .clip(CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(modifier = Modifier.size(40.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(avatarBg, CircleShape)
+                                    .clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
                             if (receiverPhotoUrl != null) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(LocalContext.current)
@@ -277,17 +280,43 @@ fun ChatScreen(
                                     )
                                 }
                             }
+                            }
+
+                            if (isReceiverOnline && receiverName != "Family Group") {
+                                Box(
+                                    modifier = Modifier
+                                        .size(15.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(2.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF22C55E))
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.width(10.dp))
 
                         // Username and Status Column
-                        Column {
-                            Text(receiverName, fontSize = 18.sp)
+                        Column(verticalArrangement = Arrangement.Center) {
                             Text(
-                                viewModel.connectionStatus.value,
+                                text = receiverName,
+                                fontSize = 16.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            val isTyping = viewModel.typingStatuses[receiverName] == true
+                            Text(
+                                text = when {
+                                    isTyping -> "typing..."
+                                    receiverName == "Family Group" -> viewModel.connectionStatus.value
+                                    isReceiverOnline -> "Online"
+                                    else -> "Offline"
+                                },
                                 fontSize = 12.sp,
-                                color = Color.Gray
+                                lineHeight = 14.sp,
+                                color = if (isTyping || (isReceiverOnline && receiverName != "Family Group")) Color(0xFF22C55E) else Color.Gray
                             )
                         }
                     }

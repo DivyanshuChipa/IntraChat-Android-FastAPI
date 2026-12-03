@@ -12,10 +12,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -48,44 +50,65 @@ fun ImageViewerDialog(
     imageUrl: String,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
-    var scale by remember { mutableStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var showControls by remember { mutableStateOf(true) }
-    var dismissalOffset by remember { mutableStateOf(0f) }
-
-    BackHandler(onBack = onDismiss)
-
-    val activity = context as? Activity
-    val hostWindow = activity?.window
-    val insetsController = remember(hostWindow) {
-        hostWindow?.let { WindowCompat.getInsetsController(it, it.decorView) }
-    }
-
-    SideEffect {
-        insetsController?.isAppearanceLightStatusBars = false
-        insetsController?.isAppearanceLightNavigationBars = false
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (abs(dismissalOffset) > 100) 0.8f else 1f))
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        if (scale > 1f) {
-                            scale = 1f
-                            offset = Offset.Zero
-                            dismissalOffset = 0f
-                        } else {
-                            scale = 2.5f
-                        }
-                    },
-                    onTap = { showControls = !showControls }
-                )
-            }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false // Compose 1.5+ mein Dialog ko true edge-to-edge banata hai
+        )
     ) {
+        val view = LocalView.current
+        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+
+        DisposableEffect(dialogWindow) {
+            val window = dialogWindow
+            if (window != null) {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+
+                // Dialog ke khud ke window par white status bar icons set karein
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
+
+            onDispose {}
+        }
+
+        val context = LocalContext.current
+        var scale by remember { mutableFloatStateOf(1f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        var showControls by remember { mutableStateOf(true) }
+        var dismissalOffset by remember { mutableFloatStateOf(0f) }
+
+        val isDark = isSystemInDarkTheme()
+        val pillBg = if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.82f)
+        val pillBorder = if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.12f)
+        val iconTint = if (isDark) Color.White else Color(0xFF121212)
+
+        BackHandler(onBack = onDismiss)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = if (abs(dismissalOffset) > 100) 0.8f else 1f))
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            if (scale > 1f) {
+                                scale = 1f
+                                offset = Offset.Zero
+                                dismissalOffset = 0f
+                            } else {
+                                scale = 2.5f
+                            }
+                        },
+                        onTap = { showControls = !showControls }
+                    )
+                }
+        ) {
             // 1. Image Viewer with Zoom & Pan
             Box(
                 modifier = Modifier
@@ -144,73 +167,96 @@ fun ImageViewerDialog(
                 )
             }
 
-            // 2. Control Buttons Overlay
+            // 2. Control Buttons Overlay (Floating Frosted Glass Pills)
             AnimatedVisibility(
                 visible = showControls,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopCenter)
             ) {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.55f),
+                                    Color.Transparent
+                                )
                             )
                         )
-                        .statusBarsPadding()
-                        .displayCutoutPadding()
-                        .padding(top = 12.dp, bottom = 20.dp, start = 16.dp, end = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // CLOSE BUTTON (Left)
-                    IconButton(
-                        onClick = onDismiss,
+                    Row(
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .displayCutoutPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = Color.White
-                        )
-                    }
-
-                    Row {
-                        // SHARE BUTTON
+                        // CLOSE BUTTON (Frosted Glass Pill)
                         IconButton(
-                            onClick = { shareImageLink(context, imageUrl) },
+                            onClick = onDismiss,
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                                .size(42.dp)
+                                .background(pillBg, CircleShape)
+                                .border(1.dp, pillBorder, CircleShape)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = "Share",
-                                tint = Color.White
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        // DOWNLOAD BUTTON
-                        IconButton(
-                            onClick = { downloadImage(context, imageUrl) },
+                        // RIGHT ACTION GROUP (Single Unified Frosted Pill — iOS/Modern Android Style)
+                        Row(
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                                .background(pillBg, CircleShape)
+                                .border(1.dp, pillBorder, CircleShape)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = "Download",
-                                tint = Color.White
+                            IconButton(
+                                onClick = { shareImageLink(context, imageUrl) },
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Share",
+                                    tint = iconTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            // Subtle divider between Share & Download
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(20.dp)
+                                    .background(pillBorder)
                             )
+
+                            IconButton(
+                                onClick = { downloadImage(context, imageUrl) },
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Download",
+                                    tint = iconTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
 
 fun shareImageLink(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {

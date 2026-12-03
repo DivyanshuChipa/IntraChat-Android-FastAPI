@@ -60,6 +60,7 @@ class ChatViewModel(
     val connectionStatus = mutableStateOf("Disconnected")
 
     val typingStatuses = mutableStateMapOf<String, Boolean>()
+    val onlineUsers = mutableStateOf<Set<String>>(emptySet())
     private val typingJobs = mutableMapOf<String, Job>()
 
     var activeChatUser by mutableStateOf<String?>(null)
@@ -129,6 +130,7 @@ class ChatViewModel(
         activeChatUser = user
         messages.clear()
         loadMessagesFromDb(user)
+        sendReadReceipt(user)
 
         // 🔥 FIXED: Mark messages as read when chat opens
         viewModelScope.launch(Dispatchers.IO) {
@@ -143,6 +145,16 @@ class ChatViewModel(
         }
 
         Log.d(TAG, "Opened chat with $user")
+    }
+
+    fun sendReadReceipt(receiver: String) {
+        if (receiver == "Lumir" || receiver == "Family Group") return
+        val json = JSONObject().apply {
+            put("type", "read_receipt")
+            put("sender", currentUsername)
+            put("receiver", receiver)
+        }
+        WsManager.send(json.toString())
     }
 
     fun closeChat() {
@@ -469,6 +481,36 @@ class ChatViewModel(
             val sender = json.optString("sender")
             val receiver = json.optString("receiver")
             val ts = json.optLong("timestamp", System.currentTimeMillis())
+
+            // 💎 Read Receipt
+            if (type == "read_receipt") {
+                withContext(Dispatchers.Main) {
+                    if (activeChatUser == sender) {
+                        for (i in messages.indices) {
+                            val m = messages[i]
+                            if (m.isSelf && m.status != "read") {
+                                messages[i] = m.copy(status = "read")
+                            }
+                        }
+                    }
+                }
+                return
+            }
+
+            // 🟢 Online Users List
+            if (type == "online_users") {
+                val arr = json.optJSONArray("users")
+                val set = mutableSetOf<String>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        set.add(arr.optString(i))
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    onlineUsers.value = set
+                }
+                return
+            }
 
             // ⌨️ Typing
             if (type == "typing") {

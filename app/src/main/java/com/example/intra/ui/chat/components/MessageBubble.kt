@@ -685,12 +685,26 @@ fun MessageBubble(
 
                 message.timestamp?.let {
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = formatTime(it),
-                        fontSize = 10.sp,
-                        color = Color.Gray,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.align(Alignment.End)
-                    )
+                    ) {
+                        Text(
+                            text = formatTime(it),
+                            fontSize = 10.sp,
+                            color = Color.Gray
+                        )
+                        if (message.isSelf) {
+                            val isRead = message.status?.equals("read", ignoreCase = true) == true
+                            val isDelivered = message.status?.equals("delivered", ignoreCase = true) == true
+                            Text(
+                                text = if (isRead || isDelivered) "◈" else "◇",
+                                fontSize = 11.sp,
+                                color = if (isRead) Color(0xFF00E5FF) else Color.Gray
+                            )
+                        }
+                    }
                 }
             }
         }

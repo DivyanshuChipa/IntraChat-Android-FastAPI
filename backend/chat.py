@@ -15,12 +15,25 @@ from messages import (
 router = APIRouter()
 connected_clients = {}  # username -> set of websockets
 
+
+async def broadcast_online_users():
+    payload = json.dumps({
+        "type": "online_users",
+        "users": list(connected_clients.keys())
+    })
+    for user_sockets in list(connected_clients.values()):
+        for sock in list(user_sockets):
+            try:
+                await sock.send_text(payload)
+            except Exception:
+                pass
+
 IST = timezone(timedelta(hours=5, minutes=30))
 
 # ✅ List of messages that should NOT be saved to DB
 SIGNAL_TYPES = {
     "call_request", "call_accept", "call_reject", "call_end", "call_rejected", "call_ended",
-    "webrtc_offer", "webrtc_answer", "ice_candidate"
+    "webrtc_offer", "webrtc_answer", "ice_candidate", "read_receipt"
 }
 
 # 🚀 BACKGROUND WORKER: Processes Lumir requests without blocking the WebSocket loop
@@ -125,6 +138,7 @@ async def websocket_endpoint(ws: WebSocket, username: str):
     connected_clients[username].add(ws)
     
     print(f"✅ {username} connected (Total devices: {len(connected_clients[username])})")
+    await broadcast_online_users()
 
     # 1. Send offline messages
     pending = get_undelivered_messages(username)
@@ -301,6 +315,7 @@ async def websocket_endpoint(ws: WebSocket, username: str):
             if not connected_clients[username]:
                 connected_clients.pop(username, None)
                 print(f"🔴 {username} fully disconnected")
+                await broadcast_online_users()
             else:
                 print(f"🔴 {username} device disconnected ({remaining} devices remaining)")
 

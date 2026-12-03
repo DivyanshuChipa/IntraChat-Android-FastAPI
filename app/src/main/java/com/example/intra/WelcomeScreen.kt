@@ -101,7 +101,7 @@ fun WelcomeScreen(
                 description = "Download and run IntraServer on your PC, laptop, or Android device. All your data stays 100% inside your local network.",
                 accentColor = Color(0xFF6741A8),
                 actionLabel = "Download IntraServer",
-                actionUrl = "https://intra-cloud.example.com/download" // Dummy link for website
+                actionUrl = "https://intralan.intratools.in"
             ),
             OnboardingSlide(
                 imageRes = R.drawable.converted_welcome_lumir_wifi,
