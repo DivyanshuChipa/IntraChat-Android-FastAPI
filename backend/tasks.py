@@ -213,6 +213,7 @@ async def hourly_sentinel_check() -> None:
 
         # Check against thresholds
         alert_temp = settings.get("alert_temp", 40.0)
+        alert_cold_temp = settings.get("alert_cold_temp", 12.0)
         alert_wind = settings.get("alert_wind", 40.0)
         alert_rain = settings.get("alert_rain", 5.0)
 
@@ -223,6 +224,11 @@ async def hourly_sentinel_check() -> None:
         if max_t >= alert_temp:
             trigger = True
             reasons.append(f"Temperature hitting {max_t}°C")
+
+        min_t = min(slice_temps) if slice_temps else 99.0
+        if min_t <= alert_cold_temp:
+            trigger = True
+            reasons.append(f"❄️ Winter Alert: Temperature dropping to {min_t}°C")
 
         max_w = max(slice_winds) if slice_winds else 0
         if max_w >= alert_wind:

@@ -131,6 +131,7 @@ def get_environment_settings():
         "sentinel_enabled": "1",
         "env_mode": "auto",
         "alert_temp": 40.0,
+        "alert_cold_temp": 12.0,
         "alert_wind": 40.0,
         "alert_rain": 5.0,
     }
@@ -138,7 +139,7 @@ def get_environment_settings():
     conn = sqlite3.connect(DATABASE_NAME)
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT key, value FROM config WHERE key IN ('sentinel_enabled', 'env_mode', 'alert_temp', 'alert_wind', 'alert_rain')"
+        "SELECT key, value FROM config WHERE key IN ('sentinel_enabled', 'env_mode', 'alert_temp', 'alert_cold_temp', 'alert_wind', 'alert_rain')"
     )
     rows = cursor.fetchall()
     conn.close()
@@ -156,7 +157,7 @@ def get_environment_settings():
 
 
 def set_environment_settings(
-    enabled: bool, mode: str, temp: float, wind: float, rain: float
+    enabled: bool, mode: str, temp: float, wind: float, rain: float, cold_temp: float = 12.0
 ):
     conn = sqlite3.connect(DATABASE_NAME)
     cursor = conn.cursor()
@@ -167,6 +168,7 @@ def set_environment_settings(
             ("sentinel_enabled", enabled_val),
             ("env_mode", mode),
             ("alert_temp", str(temp)),
+            ("alert_cold_temp", str(cold_temp)),
             ("alert_wind", str(wind)),
             ("alert_rain", str(rain)),
         ],

@@ -156,9 +156,9 @@ def admin_get_environment_settings(admin=Depends(verify_admin)):
 
 @router.post("/environment_settings")
 def admin_set_environment_settings(
-    enabled: bool, mode: str, temp: float, wind: float, rain: float, admin=Depends(verify_admin)
+    enabled: bool, mode: str, temp: float, wind: float, rain: float, cold_temp: float = 12.0, admin=Depends(verify_admin)
 ):
-    set_environment_settings(enabled, mode, temp, wind, rain)
+    set_environment_settings(enabled, mode, temp, wind, rain, cold_temp)
     return {"success": True, "message": "Smart Environment settings updated successfully!"}
 
 @router.post("/test_weather_sync")
